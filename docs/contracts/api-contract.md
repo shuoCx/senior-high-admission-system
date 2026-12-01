@@ -1,0 +1,130 @@
+# 接口契约文档
+
+**StateWriter 契约 + REST API 契约 · v1.0**
+
+项目组（8 人）· 组长：陈晓烁 2026 年 12 月 1 日
+
+---
+
+## 第一部分 StateWriter 契约（引擎 ↔ 数据库责任边界）
+
+### 1. 定位与铁律
+
+- 本契约是 B（引擎）与 C（落库）的唯一责任分界：B 只调用、C 只实现。引擎算错归 B，落库错归 C，看接口两侧定位。
+- 引擎为纯内存算法层：输入输出全 DTO，数据库读写只经本接口。
+- 只到签名与语义层，不规定实现（事务编排、SQL、批量策略由 C 决定，但须满足第 3 节硬条款）。
+- 测试替身：B/F 的引擎测试使用 InMemoryStateWriter（F 编写维护），绕过 MySQL 直测引擎。
+
+### 2. 接口骨架（Java）
+
+命令对象传参，字段名即文档；全部方法失败时仅抛 StateWriteException。
+
+| 方法 | 命令对象字段 | 调用时机（B） |
+|---|---|---|
+| initBalances(runId, inits) | PlanBalanceInit{planId, juniorId?, initialQuota} | 运行开始，一次性初始化全部余额行 |
+| admit(cmd) | AdmitCmd{runId, studentId, planId, juniorId?, batch, choiceOrder, admitSeq, gradLevel, choiceRound, balanceAfter} | 每次录取 |
+| skip(cmd) | SkipCmd{runId, studentId, planId, juniorId?, batch, gradLevel, choiceRound, reason, balanceAfter, lastAdmittedInfo?} | 每次跳过 |
+| transfer(cmd) | TransferCmd{runId, fromPlanId, toPlanId, amount} | 第一批结束（一→三） |
+| transferBatch(cmd) | TransferBatchCmd{runId, fromPlanId, toPlanId, amount, details[{juniorId, amount}]} | 第二批结束（按初中汇总后） |
+| finish(runId, summary) | RunSummary{admittedCount, unadmittedCount, …} | 运行结束 |
+
+### 3. 语义条款与硬条款
+
+| # | 条款 | 依据 |
+|---|---|---|
+| S1 | admit 为三写合一：余额更新 + 写 AdmissionResult + 写 AdmissionLog，必须同事务落库；任一失败整体回滚 | R-L01 / R-L02 |
+| S2 | skip 只写 AdmissionLog，不改任何余额与结果 | 解释查询唯一数据源 |
+| S3 | transfer / transferBatch 幂等：同一 (runId, fromPlanId) 只成功一次，重复调用由 DB 层 UNIQUE(run_id, from_plan_id) 兜底拒绝 | R-H08 |
+| S4 | 日志写入允许批量缓冲（1000 行/批），但 finish 前必须 flush 完毕；缓冲不适用于 admit 的结果写 | 240 万行量级性能条款 |
+| S5 | 失败语义：抛 StateWriteException 后引擎立即中止整个 run，置失败状态。不做降级、不做重试——宁停勿错 | R-J03 一致性保证 |
+| S6 | finish 触发统计生成；run 状态迁移为「完成」，此后该 run 输入只读 | R-J02 / R-K |
+
+### 4. 落库映射表（C 实现对照）
+
+| 方法 | 目标表 | 说明 |
+|---|---|---|
+| initBalances | RunPlanBalance（批量 INSERT） | 每计划一行；二批每名额行一行（juniorId 非空） |
+| admit | RunPlanBalance 更新 + AdmissionResult + AdmissionLog | 同事务；Result 的 UNIQUE(run_id, student_id) 兜底 R-L01 |
+| skip | AdmissionLog | action=跳过，balance_after 为当时余额 |
+| transfer | TransferLog + RunPlanBalance(to 更新) | amount 累加 to 计划的 transferred_in 与 remaining |
+| transferBatch | TransferLog + TransferDetail + RunPlanBalance(to 更新) | 明细行按初中，汇总证据链 R-H03 |
+| finish | SimulationRun 状态 + 统计生成 | 统计口径见规则清单 R-K01~K06 |
+
+## 第二部分 REST API 契约（前端 ↔ 后端数据格式合同）
+
+### 5. 通用约定
+
+- 统一响应包：{code, message, data}。code=0 成功；4xx 参数错误；5xx 系统错误；业务码 1xxx 起区分八类校验拒绝（`1001` 重复考生、`1002` 非法分数、`1003` 重复志愿、`1004` 无效计划、`1005` 重复同分序号、`1006` 资格不符、`1007` 前批已录取、`1008` 输入已锁定）。
+- 分页统一：page + size，响应 data.list / data.total。
+- 日期时间：ISO 8601 字符串。
+- 本契约冻结后修改须全组知会（变更走 PR 引用端点名）；D 依此 mock 并行开发，F 依此写断言。
+
+### 6. 端点总表（六板块 18 端点）
+
+| 板块 | 方法与路径 | 用途 | 主要消费方 |
+|---|---|---|---|
+| 数据管理 | GET/POST/PUT/DELETE /api/data/{entity} | 6 类实体 CRUD+分页（schools-high/schools-junior/students/plans/qualifications/choices） | D 界面 / G 实现 |
+| 数据导入 | POST /api/data/{entity}/import | Excel 导入+校验（校验失败返回错误码 1001~1005 明细） | G |
+| 数据导入 | POST /api/data/generate | 生成器：seed、规模、可复现（R-I07） | G |
+| 投档执行 | POST /api/runs | 创建并执行：{g1, delta, l}（运行前校验不过返回 1001~1005） | D 演示核心 |
+| 投档执行 | GET /api/runs/{id} | 状态+进度（当前批次/轮次、已录人数） | D 进度页 |
+| 投档执行 | GET /api/runs | 运行历史列表 | D |
+| 结果查询 | GET /api/runs/{id}/students/{sid} | 录取去向+逐轮处理记录（落选四类解释） | D/E |
+| 结果查询 | GET /api/runs/{id}/plans/{pid}/admissions | 计划录取名单（含末位考生信息） | D/E |
+| 结果查询 | GET /api/runs/{id}/plans | 各计划余额与完成率 | D/E |
+| 结果查询 | GET /api/runs/{id}/juniors/{jid} | 按初中查名额使用与录取情况 | D/E |
+| 统计 | GET /api/runs/{id}/stats/plans/{pid} | 计划五字段统计（R-K06） | H/D |
+| 统计 | GET /api/runs/{id}/stats/schools | 学校分批统计（最低分/完成率区分批次） | H/D |
+| 统计 | GET /api/runs/{id}/stats/score-distribution | 分数分布直方图数据 | D 图表 |
+| 统计 | GET /api/runs/{id}/stats/inverted-compare | 倒挂对比：高中×批次最低分并排（二批名额分配 vs 三批统招） | H 倒挂分析 |
+| 统计 | GET /api/runs/{id}/stats/summary | 总览：计划数/录取数/完成率/未录取数 | D/E |
+| 结转 | GET /api/runs/{id}/transfers | 结转流水+明细（R-H07） | D/E |
+| 对照实验 | GET /api/runs/{idA}/compare/{idB} | 两次运行 diff：结果并排+差异列表+差异原因 | H 演示核心 |
+| 导出 | GET /api/runs/{id}/export?type= | 结果/统计导出（CSV/Excel） | E/验收 |
+
+### 7. 核心端点 JSON 示例
+
+#### 7.1 计划五字段统计 GET /api/runs/1/stats/plans/101
+
+"最低录取分=690、末位考生=乙 710 分志愿 2"的任务书示例：
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| planId / schoolName / batch / category | 101 / A校 / 3 / 统招 |
+| minScore | 690（无人录取时为 null，前端显示"无"，禁用 0） |
+| minScoreTieRank | 159 |
+| lastAdmittedChoiceOrder | 2 |
+| lastAdmittedScore | 710 |
+| lastAdmittedTieRank | 31 |
+| initialQuota / transferredIn / admittedCount / remaining | 2 / 12 / 98 / 0 |
+
+#### 7.2 考生录取查询 GET /api/runs/1/students/S001
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| studentId / name / juniorName / score / tieRank | S001 / 小H / 育才中学 / 705 / 288 |
+| admitted | true / false |
+| admission{schoolName, batch, choiceOrder, admitSeq} | 真光中学 / 3 / 4 / 1024（未录取时为 null） |
+| trace[逐轮记录] | 每轮：{batch, gradLevel, choiceRound, targetSchool, action(录取/跳过), reason?, balanceAfter, lastAdmittedInfo?}——落选四类解释的原始证据 |
+| unadmittedReason | 低于控制线 / 名额已满 / 资格不符 / 前批已录取 / null |
+
+#### 7.3 对照实验 GET /api/runs/1/compare/2
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| runA / runB | {runId, params{g1,delta,l}, dataVersion} |
+| diffStudents[{studentId, name, runA结果, runB结果, 变化说明}] | 仅列出两次结果不同的考生（滑档案例主角） |
+| unchangedCount | 两次结果一致的考生数 |
+| planDiff[{planId, runA{admittedCount,remaining}, runB{...}}] | 计划层面差异 |
+
+#### 7.4 CRUD 模板（其余实体类推）
+
+`GET /api/data/students?page=1&size=20&keyword=` → data{list[{id,name,juniorId,totalScore,tieRank}],total}；`POST /api/data/students` 请求体即实体字段 JSON，校验失败返回 `{code:1002, message:'非法分数：790 超出上限'}`（字段级错误明细放 data.errors[]）。其余五类实体同构，字段见数据库设计说明。
+
+### 8. 冻结前待办
+
+1. H 确认倒挂端点字段是否够用（分差计算放后端还是前端）——冻结前最后一道确认。
+2. G 评审数据板块（导入/生成器）端点是否遗漏。
+3. D 确认 mock 所需字段已覆盖（对照四大界面）。
+
+确认完成后本文档状态改为"已冻结"，此后任何修改走 PR 并全组知会。

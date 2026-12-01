@@ -146,3 +146,4 @@ chore(deps): 升级 MyBatis-Plus 至 3.5.5
 | [docs/database/database-design.md](docs/database/database-design.md) | 数据库设计说明（13 张表结构、字段定义、约束与规则映射，C 落库依据） |
 | [docs/database/er-diagram.puml](docs/database/er-diagram.puml) | ER 图 PlantUML 源文件（可编辑，改完重新导出 PNG） |
 | [docs/database/er-diagram.png](docs/database/er-diagram.png) | ER 图导出图（13 张实体表及其关系） |
+| [docs/contracts/api-contract.md](docs/contracts/api-contract.md) | 接口契约（StateWriter 六方法语义条款 S1~S6 + REST 六板块 18 端点，冻结后 D/F 据此并行） |
