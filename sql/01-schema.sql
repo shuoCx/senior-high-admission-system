@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS `admission_result` (
 
 -- 4.1 投档日志（逐轮；落选四类解释的唯一数据源，决策 4）
 -- last_admitted_info 为落地新增列：承接契约 SkipCmd.lastAdmittedInfo
---（末位考生信息），database-design.md v1.0 未含此列，已在文档中注明变更
+-- （末位考生信息），database-design.md v1.0 未含此列，已在文档中注明变更
 CREATE TABLE IF NOT EXISTS `admission_log` (
   `id`                 BIGINT      NOT NULL AUTO_INCREMENT,
   `run_id`             BIGINT      NOT NULL COMMENT '所属运行',
