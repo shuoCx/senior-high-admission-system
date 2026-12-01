@@ -45,3 +45,7 @@ application-local.yml
 logs/
 *.tmp
 *.bak
+
+# ---------- Office 临时锁文件 ----------
+# Word/WPS/Excel 打开文档时生成的 ~$ 前缀占位文件，不参与版本控制
+~$*
