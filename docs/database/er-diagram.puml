@@ -1,0 +1,195 @@
+@startuml 数据库ER图
+' ===== 简化广州中考公办高中录取模拟系统 · ER 图 v1.0 =====
+' 设计决策：1) 静态定义与运行态分离 2) 初高中拆表
+'           3) 志愿指向批次+高中 4) 投档日志逐轮记录当时余额
+
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam entity {
+  BackgroundColor #FDFDFD
+  BorderColor #1F4E79
+  FontName "Microsoft YaHei"
+}
+skinparam defaultFontName "Microsoft YaHei"
+skinparam defaultFontSize 12
+skinparam linetype ortho
+
+entity "JuniorSchool 初中" as js #EAF1F8 {
+  * school_id : VARCHAR(16) <<PK>>
+  --
+  * name : VARCHAR(64)
+  * year : SMALLINT
+}
+
+entity "HighSchool 高中" as hs #EAF1F8 {
+  * school_id : VARCHAR(16) <<PK>>
+  --
+  * name : VARCHAR(64)
+  * grade_type : TINYINT  '1=示范性 2=非示范
+  * recruit_batch : TINYINT  '统招接收批次 3/4
+  * year : SMALLINT
+}
+
+entity "Student 考生" as stu {
+  * student_id : BIGINT <<PK>>
+  --
+  * name : VARCHAR(32)  '虚构姓名
+  * junior_id : VARCHAR(16) <<FK>> -> js
+  * total_score : SMALLINT UNSIGNED
+  * tie_rank : SMALLINT  '同分序号
+  --
+  # UNIQUE(total_score, tie_rank)  [R-E06]
+  # INDEX(junior_id)
+}
+
+entity "AdmissionPlan 招生计划" as plan {
+  * plan_id : BIGINT <<PK>>
+  --
+  * year : SMALLINT
+  * high_school_id : VARCHAR(16) <<FK>> -> hs
+  * batch : TINYINT  '1-4
+  * category : TINYINT  '1=自招 2=名额分配 3=统招
+  * initial_quota : SMALLINT
+  * control_line : SMALLINT NULL  '计划控制线，仅一二批
+  --
+  # UNIQUE(high_school_id, batch, category)  [一校一批一类]
+}
+
+entity "QuotaAllocation 名额分配子计划" as qa {
+  * id : BIGINT <<PK>>
+  --
+  * plan_id : BIGINT <<FK>> -> plan(二批)
+  * junior_id : VARCHAR(16) <<FK>> -> js
+  * allocated_quota : SMALLINT
+  --
+  # UNIQUE(plan_id, junior_id)  [R-G03 高中×初中]
+}
+
+entity "AdmissionQualification 自招资格" as qual {
+  * id : BIGINT <<PK>>
+  --
+  * student_id : BIGINT <<FK>> -> stu
+  * high_school_id : VARCHAR(16) <<FK>> -> hs
+  * qualified : TINYINT  '资格状态
+  * exam_rank : SMALLINT  '考核排名
+  --
+  # UNIQUE(high_school_id, exam_rank)  [R-F03 排名校内唯一]
+  # UNIQUE(student_id, high_school_id)
+}
+
+entity "Application 志愿" as app {
+  * id : BIGINT <<PK>>
+  --
+  * year : SMALLINT
+  * student_id : BIGINT <<FK>> -> stu
+  * batch : TINYINT
+  * choice_order : TINYINT  '志愿序号
+  * target_school_id : VARCHAR(16) <<FK>> -> hs
+  --
+  # UNIQUE(student_id, batch, choice_order)
+  # UNIQUE(student_id, batch, target_school_id)  [R-D03 重复志愿拒绝]
+  # INDEX(target_school_id, batch)
+}
+
+entity "SimulationRun 模拟运行" as run #FFF3E0 {
+  * run_id : BIGINT <<PK>>
+  --
+  * run_no : VARCHAR(32)  '运行编号
+  * params_json : JSON  'G1 / Δ / L
+  * data_version : INT  '输入数据版本快照
+  * status : TINYINT
+  * created_at : DATETIME
+}
+
+entity "RunPlanBalance 计划余额(按运行)" as rpb #FFF3E0 {
+  * id : BIGINT <<PK>>
+  --
+  * run_id : BIGINT <<FK>> -> run
+  * plan_id : BIGINT <<FK>> -> plan
+  * junior_id : VARCHAR(16) NULL <<FK>> -> js  '仅二批
+  * initial_quota : SMALLINT
+  * transferred_in : SMALLINT  '转入数(仅三批)
+  * admitted_count : SMALLINT  '已录取数(四批不维护)
+  * remaining : SMALLINT  '计划余额
+  --
+  # UNIQUE(run_id, plan_id, COALESCE(junior_id,''))
+  # CHECK(remaining = initial_quota + transferred_in - admitted_count)  [R-L04 守恒]
+  # CHECK(admitted_count <= initial_quota + transferred_in)  [R-L02 不超额]
+}
+
+entity "AdmissionResult 录取结果" as res #FFF3E0 {
+  * id : BIGINT <<PK>>
+  --
+  * run_id : BIGINT <<FK>> -> run
+  * student_id : BIGINT <<FK>> -> stu
+  * plan_id : BIGINT <<FK>> -> plan
+  * batch : TINYINT
+  * choice_order : TINYINT
+  * admit_seq : BIGINT  '投档顺序
+  --
+  # UNIQUE(run_id, student_id)  [R-L01 每人最多一次]
+  # INDEX(run_id, plan_id)
+}
+
+entity "AdmissionLog 投档日志(逐轮)" as log #FFF3E0 {
+  * id : BIGINT <<PK>>
+  --
+  * run_id : BIGINT <<FK>> -> run
+  * seq : BIGINT  '全局顺序
+  * batch : TINYINT
+  * grad_level : TINYINT  '梯度层级
+  * choice_round : TINYINT  '志愿轮次
+  * plan_id : BIGINT <<FK>> -> plan
+  * junior_id : VARCHAR(16) NULL  '仅二批
+  * student_id : BIGINT <<FK>> -> stu
+  * action : TINYINT  '1=录取 2=跳过
+  * reason : VARCHAR(64) NULL  '跳过原因
+  * balance_after : SMALLINT  '当时余额
+  --
+  # INDEX(run_id, plan_id, choice_round)
+  # INDEX(run_id, student_id)
+}
+
+entity "TransferLog 结转流水" as tl #F3E5F5 {
+  * transfer_id : BIGINT <<PK>>
+  --
+  * run_id : BIGINT <<FK>> -> run
+  * from_plan_id : BIGINT <<FK>> -> plan(一/二批)
+  * to_plan_id : BIGINT <<FK>> -> plan(三批统招)
+  * amount : SMALLINT
+  * seq : BIGINT
+  --
+  # UNIQUE(run_id, from_plan_id)  [R-H08 结转幂等]
+}
+
+entity "TransferDetail 结转明细(二批按初中)" as td #F3E5F5 {
+  * id : BIGINT <<PK>>
+  --
+  * transfer_id : BIGINT <<FK>> -> tl
+  * junior_id : VARCHAR(16) <<FK>> -> js
+  * amount : SMALLINT
+  --
+  # UNIQUE(transfer_id, junior_id)
+}
+
+' ===== 关系 =====
+js  ||--o{ stu : "考生所属"
+hs  ||--o{ plan : "开设计划"
+plan ||--o{ qa : "二批切分子计划"
+js  ||--o{ qa : "名额到校"
+stu ||--o{ app : "填报"
+hs  ||--o{ app : "志愿目标"
+stu ||--o{ qual : "获得资格"
+hs  ||--o{ qual : "授予资格"
+run ||--o{ rpb : "每次运行独立余额"
+plan ||--o{ rpb : ""
+run ||--o{ res : "录取结果"
+stu ||--o{ res : ""
+plan ||--o{ res : ""
+run ||--o{ log : "逐轮日志"
+stu ||--o{ log : ""
+run ||--o{ tl : "结转流水"
+tl  ||--o{ td : "二批按初中明细"
+js  ||--o{ td : ""
+
+@enduml

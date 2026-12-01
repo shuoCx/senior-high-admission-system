@@ -143,3 +143,6 @@ chore(deps): 升级 MyBatis-Plus 至 3.5.5
 |---|---|
 | [docs/team-division-and-plan.md](docs/team-division-and-plan.md) | 团队分工与开发规划（责任人、进度、风险、契约） |
 | [docs/rules.md](docs/rules.md) | 录取规则清单 v2.0（12 组 73 条规则＋裁决记录，全组规则的唯一权威文档） |
+| [docs/database/database-design.md](docs/database/database-design.md) | 数据库设计说明（13 张表结构、字段定义、约束与规则映射，C 落库依据） |
+| [docs/database/er-diagram.puml](docs/database/er-diagram.puml) | ER 图 PlantUML 源文件（可编辑，改完重新导出 PNG） |
+| [docs/database/er-diagram.png](docs/database/er-diagram.png) | ER 图导出图（13 张实体表及其关系） |
