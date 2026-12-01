@@ -1,0 +1,56 @@
+# CODEOWNERS — 简化广州中考公办高中录取模拟系统
+#
+# 作用：为路径自动指派评审人。配合分支保护里的
+# 「Require review from Code Owners」才真正生效；不勾选则本文件无效。
+#
+# 规则：连续匹配，**最后匹配的模式优先**（向下覆盖），因此从粗到细排列。
+# 人员对应见 docs/team-division-and-plan.md 的人员责任卡。
+#
+# A 陈晓烁    @shuoCx           组长 · 总体设计 · 兼引擎调度层
+# B 欧阳俊    @Myp1123          投档引擎核心
+# C 王灿旭    @freewcx          落库与数据一致性
+# D 林培鑫    @linpeixin1314    前端
+# E 殷闰全    @maoming-noname   测试①·人工预期
+# F 刘锴文    @lkw5858          测试②·自动化与对照
+# G 翁佳炜    @Ban1Y            业务接口＋数据工程
+# H 王远泽    @wue5632          测试③·滑档案例与验收
+#
+# 注意：故意不设 `*  @shuoCx` 兜底。否则 A 会成为所有文件的 code owner，
+# 叠加「Require review from Code Owners」后等于 A 必须审每个 PR，
+# 与 README「引擎与数据层双人评审、其余单人评审」的设计冲突。
+
+
+# ---------- 引擎（B 主，A 必审）R-L01/R-L02 红线所在 ----------
+/backend/src/main/java/com/gzhu/admission/algorithm/           @Myp1123 @shuoCx
+
+# ---------- 数据层（C 主，A 必审）13 张表与 StateWriter 实现 ----------
+/sql/                                                          @freewcx @shuoCx
+/backend/src/main/java/com/gzhu/admission/entity/              @freewcx @shuoCx
+/backend/src/main/java/com/gzhu/admission/mapper/              @freewcx @shuoCx
+/backend/src/main/java/com/gzhu/admission/statewriter/         @freewcx @shuoCx
+
+# ---------- 业务接口与数据工程（G） ----------
+/backend/src/main/java/com/gzhu/admission/controller/          @Ban1Y
+/backend/src/main/java/com/gzhu/admission/service/             @Ban1Y
+
+# ---------- 前端（D） ----------
+/frontend/                                                      @linpeixin1314
+
+# ---------- 文档 ----------
+/docs/rules.md                                                  @shuoCx
+/docs/contracts/                                                @shuoCx
+/docs/team-division-and-plan.md                                 @shuoCx
+# 数据库设计与 ER 图属 C 的领域，A 必审
+/docs/database/                                                 @freewcx @shuoCx
+# 引擎设计与骨架伪代码属 B 的展开依据，A 必审
+/docs/engine/                                                   @Myp1123 @shuoCx
+
+# ---------- 工程骨架与全局工程卫生（A 维护） ----------
+# 放在最后，覆盖上面所有目录对这两个文件的归属
+/README.md                                                      @shuoCx
+/pom.xml                                                        @shuoCx
+/backend/pom.xml                                                @shuoCx
+/frontend/package.json                                          @shuoCx
+/.gitignore                                                     @shuoCx
+/.gitattributes                                                 @shuoCx
+/.github/                                                       @shuoCx
