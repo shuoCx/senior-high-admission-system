@@ -5,20 +5,11 @@ spring:
   application:
     name: admission-server
   profiles:
-    active: dev
-
-  # 【临时】基础框架阶段先不连数据库，让项目「开箱即可启动」。
-  # 组员建好 admission_db 并填好 application-dev.yml 的账号密码后，
-  # 删除下面这两行 exclude，数据库就会自动装配。
-  # 【2026-12-01 C 更新】实体/Mapper 已就绪（com.gzhu.admission.mapper），
-  # 启用数据库时除删除本 exclude 外，还需放开启动类上的 @MapperScan。
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+    # dev 在前、local 在后：local 中的本机密码覆盖 dev 的空密码
+    # application-local.yml 已被 .gitignore 忽略，不提交
+    active: dev,local
 
 # MyBatis-Plus 配置
-# 说明：mapper 包已由 C 创建（entity + mapper，13 张表），
-#       启动类 @MapperScan 已备好（注释形式），启用数据库时一并放开。
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
