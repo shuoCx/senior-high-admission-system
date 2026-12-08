@@ -1,0 +1,17 @@
+# 数据生成器配置 · 大规模（性能与批量落库验证，P0-3）
+# 用法：--profile large；同一 seed 两次输出逐字节一致（R-I07）
+seed: 20261119
+year: 2026
+# L 全市最低控制线 / G1 第一梯度线 / Delta 梯度间隔（R-B01/B02/B03）
+l: 492
+g1: 712
+delta: 40
+# 规模：500 所初中、150 所高中（约 2/3 为第三批）、150000 名考生
+junior-count: 500
+high-count: 150
+student-count: 150000
+# 每所高中总计划数（R-C01：400 → 40/200/160）
+plan-total: 400
+score-mean: 560
+score-std: 90
+output-file: sql/03-sample-data-large.sql

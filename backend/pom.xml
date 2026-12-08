@@ -57,6 +57,13 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Excel 导入解析与模板生成（P0-6 / P1-6） -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.2.5</version>
+        </dependency>
+
         <!-- 测试 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -78,6 +85,12 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <!-- 一次性工具入口（如生成器、Excel 模板生成）：mvn exec:java -Dexec.mainClass=... -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.1.1</version>
             </plugin>
         </plugins>
     </build>
