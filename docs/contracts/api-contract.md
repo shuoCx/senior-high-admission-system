@@ -1,6 +1,6 @@
 # 接口契约文档
 
-**StateWriter 契约 + REST API 契约 · v1.0**
+**StateWriter 契约 + REST API 契约 · v1.0 · 已冻结（2026-12-08）**
 
 项目组（8 人）· 组长：陈晓烁 2026 年 12 月 1 日
 
@@ -120,11 +120,3 @@
 #### 7.4 CRUD 模板（其余实体类推）
 
 `GET /api/data/students?page=1&size=20&keyword=` → data{list[{id,name,juniorId,totalScore,tieRank}],total}；`POST /api/data/students` 请求体即实体字段 JSON，校验失败返回 `{code:1002, message:'非法分数：790 超出上限'}`（字段级错误明细放 data.errors[]）。其余五类实体同构，字段见数据库设计说明。
-
-### 8. 冻结前待办
-
-1. H 确认倒挂端点字段是否够用（分差计算放后端还是前端）——冻结前最后一道确认。
-2. G 评审数据板块（导入/生成器）端点是否遗漏。
-3. D 确认 mock 所需字段已覆盖（对照四大界面）。
-
-确认完成后本文档状态改为"已冻结"，此后任何修改走 PR 并全组知会。
