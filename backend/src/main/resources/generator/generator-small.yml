@@ -1,0 +1,17 @@
+# 数据生成器配置 · 小规模（演示与人工推演，P0-3）
+# 用法：--profile small；同一 seed 两次输出逐字节一致（R-I07）
+seed: 20261119
+year: 2026
+# L 全市最低控制线 / G1 第一梯度线 / Delta 梯度间隔（R-B01/B02/B03）
+l: 492
+g1: 712
+delta: 40
+# 规模：2 所初中、4 所高中（2 所第三批 + 2 所第四批）、20 名考生
+junior-count: 2
+high-count: 4
+student-count: 20
+# 每所高中总计划数（R-C01：400 → 40/200/160）
+plan-total: 400
+score-mean: 560
+score-std: 90
+output-file: sql/03-sample-data.sql
