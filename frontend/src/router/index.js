@@ -9,9 +9,34 @@ import { createRouter, createWebHistory } from 'vue-router'
 const routes = [
   {
     path: '/',
-    name: 'Home',
-    component: () => import('@/views/Home.vue'),
-    meta: { title: '首页' }
+    component: () => import('@/Layout.vue'),
+    redirect: '/data', // 访问根路径时，默认跳到数据管理
+    children: [
+      {
+        path: 'data',
+        name: 'Data',
+        component: () => import('@/views/DataView.vue'),
+        meta: { title: '数据管理' }
+      },
+      {
+        path: 'dispatch',
+        name: 'Dispatch',
+        component: () => import('@/views/DispatchView.vue'),
+        meta: { title: '投档执行' }
+      },
+      {
+        path: 'query',
+        name: 'Query',
+        component: () => import('@/views/QueryView.vue'),
+        meta: { title: '查询统计' }
+      },
+      {
+        path: 'experiment',
+        name: 'Experiment',
+        component: () => import('@/views/ExperimentView.vue'),
+        meta: { title: '对照实验' }
+      }
+    ]
   }
 ]
 
