@@ -148,3 +148,5 @@ chore(deps): 升级 MyBatis-Plus 至 3.5.5
 | [docs/database/er-diagram.png](docs/database/er-diagram.png) | ER 图导出图（13 张实体表及其关系） |
 | [docs/contracts/api-contract.md](docs/contracts/api-contract.md) | 接口契约（StateWriter 六方法语义条款 S1~S6 + REST 六板块 18 端点，冻结后 D/F 据此并行） |
 | [docs/engine/engine-design.md](docs/engine/engine-design.md) | 录取引擎骨架伪代码与设计说明（结构决策、梯度引擎、排序键、StateWriter 契约，B 展开依据） |
+| [docs/test/README.md](docs/test/README.md) | 自动化测试套件说明（InMemoryStateWriter 替身、五条系统不变量、B 的接入方式与对照报告模板） |
+| [docs/test/scenario-design.md](docs/test/scenario-design.md) | 12 个必测场景 → 断言清单（F 与 E 对齐用，与人工推演一一对应） |
