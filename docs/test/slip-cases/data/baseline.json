@@ -1,0 +1,806 @@
+{
+  "meta": {
+    "year": 2026,
+    "params": {
+      "g1": 712,
+      "delta": 40,
+      "l": 492
+    },
+    "junior_count": 2,
+    "student_count": 32,
+    "case": "baseline",
+    "note": "滑档两案例基线数据集：秦朗（案例一）与高博文（案例二）同在第四梯度，志愿靠后。"
+  },
+  "junior_schools": [
+    {
+      "school_id": "J001",
+      "name": "广州市越秀区第1初级中学",
+      "year": 2026
+    },
+    {
+      "school_id": "J002",
+      "name": "广州市荔湾区第1初级中学",
+      "year": 2026
+    }
+  ],
+  "high_schools": [
+    {
+      "school_id": "H101",
+      "name": "广州市越秀区第1中学",
+      "grade_type": 1,
+      "recruit_batch": 3,
+      "year": 2026
+    },
+    {
+      "school_id": "H102",
+      "name": "广州市荔湾区第1中学",
+      "grade_type": 1,
+      "recruit_batch": 3,
+      "year": 2026
+    },
+    {
+      "school_id": "H103",
+      "name": "广州市天河区第1中学",
+      "grade_type": 2,
+      "recruit_batch": 4,
+      "year": 2026
+    },
+    {
+      "school_id": "H104",
+      "name": "广州市白云区第1中学",
+      "grade_type": 2,
+      "recruit_batch": 4,
+      "year": 2026
+    }
+  ],
+  "students": [
+    {
+      "student_id": 1,
+      "name": "罗梓萱",
+      "junior_id": "J001",
+      "total_score": 748,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 2,
+      "name": "陈子墨",
+      "junior_id": "J002",
+      "total_score": 735,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 3,
+      "name": "邓雨桐",
+      "junior_id": "J001",
+      "total_score": 715,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 4,
+      "name": "孔怡梓",
+      "junior_id": "J002",
+      "total_score": 709,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 5,
+      "name": "何梓英",
+      "junior_id": "J001",
+      "total_score": 703,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 6,
+      "name": "潘杰明",
+      "junior_id": "J002",
+      "total_score": 697,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 7,
+      "name": "杜娟超",
+      "junior_id": "J001",
+      "total_score": 690,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 8,
+      "name": "钟远勇",
+      "junior_id": "J002",
+      "total_score": 684,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 9,
+      "name": "姚轩静",
+      "junior_id": "J001",
+      "total_score": 676,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 10,
+      "name": "石秀志",
+      "junior_id": "J002",
+      "total_score": 668,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 11,
+      "name": "潘梓艳",
+      "junior_id": "J001",
+      "total_score": 655,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 12,
+      "name": "程军宇",
+      "junior_id": "J002",
+      "total_score": 650,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 13,
+      "name": "朱彦霖",
+      "junior_id": "J001",
+      "total_score": 638,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 14,
+      "name": "苏萱宇",
+      "junior_id": "J002",
+      "total_score": 645,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 15,
+      "name": "刘雨佑",
+      "junior_id": "J001",
+      "total_score": 635,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 16,
+      "name": "邹梓伟",
+      "junior_id": "J002",
+      "total_score": 634,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 17,
+      "name": "魏丽佑",
+      "junior_id": "J001",
+      "total_score": 660,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 18,
+      "name": "秦朗",
+      "junior_id": "J001",
+      "total_score": 630,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 19,
+      "name": "余志超",
+      "junior_id": "J002",
+      "total_score": 628,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 20,
+      "name": "高博文",
+      "junior_id": "J002",
+      "total_score": 626,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 21,
+      "name": "许嘉禾",
+      "junior_id": "J002",
+      "total_score": 601,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 22,
+      "name": "叶明丽",
+      "junior_id": "J001",
+      "total_score": 585,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 23,
+      "name": "罗娜军",
+      "junior_id": "J002",
+      "total_score": 578,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 24,
+      "name": "潘杰梓",
+      "junior_id": "J001",
+      "total_score": 570,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 25,
+      "name": "张平刚",
+      "junior_id": "J002",
+      "total_score": 540,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 26,
+      "name": "林子涵",
+      "junior_id": "J001",
+      "total_score": 525,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 27,
+      "name": "何思远",
+      "junior_id": "J002",
+      "total_score": 505,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 28,
+      "name": "苏雨桐",
+      "junior_id": "J001",
+      "total_score": 496,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 29,
+      "name": "王梓萱",
+      "junior_id": "J002",
+      "total_score": 488,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 30,
+      "name": "陈嘉树",
+      "junior_id": "J001",
+      "total_score": 470,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 31,
+      "name": "郑文博",
+      "junior_id": "J002",
+      "total_score": 640,
+      "tie_rank": 1
+    },
+    {
+      "student_id": 32,
+      "name": "吴佳宁",
+      "junior_id": "J002",
+      "total_score": 644,
+      "tie_rank": 1
+    }
+  ],
+  "plans": [
+    {
+      "plan_id": 101,
+      "year": 2026,
+      "high_school_id": "H101",
+      "batch": 1,
+      "category": 1,
+      "initial_quota": 1,
+      "control_line": 690
+    },
+    {
+      "plan_id": 102,
+      "year": 2026,
+      "high_school_id": "H101",
+      "batch": 2,
+      "category": 2,
+      "initial_quota": 5,
+      "control_line": 492
+    },
+    {
+      "plan_id": 103,
+      "year": 2026,
+      "high_school_id": "H101",
+      "batch": 3,
+      "category": 3,
+      "initial_quota": 4,
+      "control_line": null
+    },
+    {
+      "plan_id": 111,
+      "year": 2026,
+      "high_school_id": "H102",
+      "batch": 1,
+      "category": 1,
+      "initial_quota": 1,
+      "control_line": 660
+    },
+    {
+      "plan_id": 112,
+      "year": 2026,
+      "high_school_id": "H102",
+      "batch": 2,
+      "category": 2,
+      "initial_quota": 5,
+      "control_line": 492
+    },
+    {
+      "plan_id": 113,
+      "year": 2026,
+      "high_school_id": "H102",
+      "batch": 3,
+      "category": 3,
+      "initial_quota": 4,
+      "control_line": null
+    },
+    {
+      "plan_id": 121,
+      "year": 2026,
+      "high_school_id": "H103",
+      "batch": 4,
+      "category": 3,
+      "initial_quota": 20,
+      "control_line": null
+    },
+    {
+      "plan_id": 122,
+      "year": 2026,
+      "high_school_id": "H104",
+      "batch": 4,
+      "category": 3,
+      "initial_quota": 1,
+      "control_line": null
+    }
+  ],
+  "quota_allocations": [
+    {
+      "id": 1,
+      "plan_id": 102,
+      "junior_id": "J001",
+      "allocated_quota": 3
+    },
+    {
+      "id": 2,
+      "plan_id": 102,
+      "junior_id": "J002",
+      "allocated_quota": 2
+    },
+    {
+      "id": 3,
+      "plan_id": 112,
+      "junior_id": "J001",
+      "allocated_quota": 2
+    },
+    {
+      "id": 4,
+      "plan_id": 112,
+      "junior_id": "J002",
+      "allocated_quota": 3
+    }
+  ],
+  "qualifications": [
+    {
+      "id": 1,
+      "student_id": 1,
+      "high_school_id": "H101",
+      "qualified": 1,
+      "exam_rank": 1
+    },
+    {
+      "id": 2,
+      "student_id": 2,
+      "high_school_id": "H102",
+      "qualified": 1,
+      "exam_rank": 1
+    },
+    {
+      "id": 3,
+      "student_id": 3,
+      "high_school_id": "H101",
+      "qualified": 1,
+      "exam_rank": 2
+    },
+    {
+      "id": 4,
+      "student_id": 20,
+      "high_school_id": "H102",
+      "qualified": 1,
+      "exam_rank": 3
+    }
+  ],
+  "applications": [
+    {
+      "id": 1,
+      "year": 2026,
+      "student_id": 1,
+      "batch": 1,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 2,
+      "year": 2026,
+      "student_id": 2,
+      "batch": 1,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 3,
+      "year": 2026,
+      "student_id": 3,
+      "batch": 1,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 4,
+      "year": 2026,
+      "student_id": 3,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 5,
+      "year": 2026,
+      "student_id": 4,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 6,
+      "year": 2026,
+      "student_id": 5,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 7,
+      "year": 2026,
+      "student_id": 6,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 8,
+      "year": 2026,
+      "student_id": 7,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 9,
+      "year": 2026,
+      "student_id": 8,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 10,
+      "year": 2026,
+      "student_id": 9,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 11,
+      "year": 2026,
+      "student_id": 10,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 12,
+      "year": 2026,
+      "student_id": 10,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 13,
+      "year": 2026,
+      "student_id": 11,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 14,
+      "year": 2026,
+      "student_id": 11,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 15,
+      "year": 2026,
+      "student_id": 12,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 16,
+      "year": 2026,
+      "student_id": 13,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 17,
+      "year": 2026,
+      "student_id": 14,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 18,
+      "year": 2026,
+      "student_id": 15,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 19,
+      "year": 2026,
+      "student_id": 16,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 20,
+      "year": 2026,
+      "student_id": 17,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 21,
+      "year": 2026,
+      "student_id": 18,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 22,
+      "year": 2026,
+      "student_id": 18,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 23,
+      "year": 2026,
+      "student_id": 18,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 24,
+      "year": 2026,
+      "student_id": 18,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 25,
+      "year": 2026,
+      "student_id": 19,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 26,
+      "year": 2026,
+      "student_id": 19,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 27,
+      "year": 2026,
+      "student_id": 19,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 28,
+      "year": 2026,
+      "student_id": 19,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H104"
+    },
+    {
+      "id": 29,
+      "year": 2026,
+      "student_id": 20,
+      "batch": 1,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 30,
+      "year": 2026,
+      "student_id": 20,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 31,
+      "year": 2026,
+      "student_id": 20,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 32,
+      "year": 2026,
+      "student_id": 20,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 33,
+      "year": 2026,
+      "student_id": 20,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H104"
+    },
+    {
+      "id": 34,
+      "year": 2026,
+      "student_id": 21,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 35,
+      "year": 2026,
+      "student_id": 21,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 36,
+      "year": 2026,
+      "student_id": 21,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 37,
+      "year": 2026,
+      "student_id": 22,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 38,
+      "year": 2026,
+      "student_id": 22,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 39,
+      "year": 2026,
+      "student_id": 23,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 40,
+      "year": 2026,
+      "student_id": 23,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 41,
+      "year": 2026,
+      "student_id": 24,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H101"
+    },
+    {
+      "id": 42,
+      "year": 2026,
+      "student_id": 24,
+      "batch": 3,
+      "choice_order": 2,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 43,
+      "year": 2026,
+      "student_id": 24,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 44,
+      "year": 2026,
+      "student_id": 25,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 45,
+      "year": 2026,
+      "student_id": 26,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 46,
+      "year": 2026,
+      "student_id": 27,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 47,
+      "year": 2026,
+      "student_id": 28,
+      "batch": 4,
+      "choice_order": 1,
+      "target_school_id": "H103"
+    },
+    {
+      "id": 48,
+      "year": 2026,
+      "student_id": 31,
+      "batch": 3,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    },
+    {
+      "id": 49,
+      "year": 2026,
+      "student_id": 32,
+      "batch": 2,
+      "choice_order": 1,
+      "target_school_id": "H102"
+    }
+  ]
+}
