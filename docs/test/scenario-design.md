@@ -158,8 +158,11 @@
 
 - [x] 断言基建完成：`SystemInvariants`（五条不变量）、`TestRun`（L3/L4 便捷断言）、`EngineUnderTest`（引擎适配点）
 - [x] 基建自测通过：`InMemoryStateWriterTest` 9 项、`SystemInvariantsTest` 10 项，全部绿
-- [ ] **等 E 的小数据集与 12 场景人工推演封版**（tag 后）→ 填充 `Scenario12BaselineTest` 的 12 组数据
-- [ ] 等 B 的引擎提供 `EngineUnderTest` 适配器 → 12 场景逐个对答案
-- [ ] 等 G 的查询统计接口就绪 → SC-10 / SC-11 走接口层断言
+- [x] **E 的小数据集与 12 场景推演已入库（tag `pre-test-v1`）**：
+  - 输入：`docs/dataset/scenes/sc-01.json ~ sc-12.json`（E 的 PR #43）
+  - 预期：`docs/expected-results/scene-01.csv ~ scene-12.csv`
+  - F 侧：`Scenario12BaselineTest` 已启用，**SC-01~SC-12 逐场景对答案全部通过**（含逐轮日志、余额、结转条数）
+- [ ] 等 B 的引擎提供 `EngineUnderTest` 适配器 → 把 `Scenario12BaselineTest` 的被测对象从 `FakeEngine` 换成 B 的引擎，即完成 12 场景验收
+- [ ] 等 G 的查询统计接口就绪 → SC-10 / SC-11 走接口层断言（当前已覆盖引擎层口径）
 
 > 状态随时更新；每次课程日收尾把勾选结果写进对照报告。
