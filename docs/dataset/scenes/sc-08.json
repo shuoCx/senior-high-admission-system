@@ -1,0 +1,120 @@
+{
+  "datasetId": "SC-08",
+  "title": "跨批次退出：前批录取即锁定（R-D04 / R-H01）",
+  "rules": "R-D04 R-H01",
+  "question": "考生同时填了一批、二批、三批志愿且一批可录：后两批还会出现他吗？",
+  "note": "预期只有 1 条录取记录（批 1）。二批 1201 剩余 1（来源计划余额保留历史值），按 R-H03 结转进三批 1301，故 1301 有效名额 = 1 + 1 = 2 且无人竞争；日志里不得出现 S01 的 batch≥2 行。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "李思远",
+      "juniorId": "J01",
+      "score": 700,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1101,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 101,
+      "controlLine": 690,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1200,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 0,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1201,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": "J01",
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S01",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S01",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    }
+  ],
+  "qualifications": [
+    {
+      "studentId": "S01",
+      "schoolId": 101,
+      "examRank": 1
+    }
+  ]
+}
