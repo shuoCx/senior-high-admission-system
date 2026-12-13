@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -168,13 +169,14 @@ public final class SystemInvariants {
         List<String> violations = new ArrayList<>();
         for (InMemoryStateWriter.AdmitRecord record : writer.admits()) {
             ScenarioCatalog.StudentRule student = findStudent(record.studentId());
-            ScenarioCatalog.PlanRule plan = findPlan(record.planId());
+            ScenarioCatalog.PlanRule plan = findPlan(record);
             if (student == null) {
                 violations.add("[R-L03] 录取记录指向不存在的考生：studentId=" + record.studentId());
                 continue;
             }
             if (plan == null) {
-                violations.add("[R-L03] 录取记录指向不存在的计划：planId=" + record.planId());
+                violations.add("[R-L03] 录取记录指向不存在的计划：planId=" + record.planId()
+                        + (record.juniorId() == null ? "" : "，juniorId=" + record.juniorId()));
                 continue;
             }
             // 批次一致
@@ -267,10 +269,11 @@ public final class SystemInvariants {
                         + "，remaining=" + row.remaining());
             }
         }
-        // 每条结转的来源计划必须是有余额行的有效计划（防止结转对象写错）
+        // 每条结转的来源计划必须是有余额行的计划，或二批的逻辑计划（父计划，余额由名额行承载）
         for (InMemoryStateWriter.TransferRecord transfer : writer.transfers()) {
             boolean fromExists = writer.balances().stream().anyMatch(r -> r.planId() == transfer.fromPlanId());
-            if (!fromExists) {
+            boolean isBatch2Parent = catalog.batch2ParentSchools().containsKey(transfer.fromPlanId());
+            if (!fromExists && !isBatch2Parent) {
                 violations.add("[R-L04/R-H07] 结转来源计划没有余额行：fromPlanId=" + transfer.fromPlanId());
             }
             boolean toExists = writer.balances().stream().anyMatch(r -> r.planId() == transfer.toPlanId());
@@ -328,10 +331,16 @@ public final class SystemInvariants {
         return catalog.students().stream().filter(s -> s.studentId() == studentId).findFirst().orElse(null);
     }
 
-    private ScenarioCatalog.PlanRule findPlan(long planId) {
-        return catalog.plans().stream().filter(p -> p.planId() == planId).findFirst().orElse(null);
+    private ScenarioCatalog.PlanRule findPlan(InMemoryStateWriter.AdmitRecord record) {
+        // 二批同一 planId 下有多条初中名额行（高中×初中二维），必须按 juniorId 精确定位
+        return catalog.plans().stream()
+                .filter(p -> p.planId() == record.planId()
+                        && Objects.equals(p.juniorId(), record.juniorId()))
+                .findFirst()
+                .orElseGet(() -> catalog.plans().stream()
+                        .filter(p -> p.planId() == record.planId() && p.juniorId() == null)
+                        .findFirst().orElse(null));
     }
-
     private static void assertEmpty(List<String> violations, String ruleId) {
         if (!violations.isEmpty()) {
             StringBuilder sb = new StringBuilder("不变量 ").append(ruleId).append(" 被破坏，共 ")

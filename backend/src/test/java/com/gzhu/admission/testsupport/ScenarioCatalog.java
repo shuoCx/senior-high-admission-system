@@ -95,23 +95,32 @@ public final class ScenarioCatalog {
     }
 
     private final Map<Long, StudentRule> students;
+    /** 普通计划（一批自招 / 三批 / 四批统招）：planId → 计划行 */
     private final Map<Long, PlanRule> plans;
+    /** 二批名额行：planId → (juniorId → 名额行)。二批计划本身不接收录取，余额按高中×初中切分 */
+    private final Map<Long, Map<String, PlanRule>> quotaRows;
     /** studentId → batch → 按志愿序号升序的 ChoiceRule 列表 */
     private final Map<Long, Map<Integer, List<ChoiceRule>>> choices;
     /** (studentId, schoolId) → 考核排名（仅一批自招资格名单，R-F01/R-A07） */
     private final Map<Long, Map<Long, Integer>> qualRanks;
     /** 全市最低控制线 L（R-B01），二至四批参与投档的门槛（R-B06 等号可参与） */
     private final int l;
+    /** 二批逻辑计划 → 高中 */
+    private final Map<Long, Long> batch2ParentSchools;
 
     private ScenarioCatalog(Map<Long, StudentRule> students,
                             Map<Long, PlanRule> plans,
+                            Map<Long, Map<String, PlanRule>> quotaRows,
                             Map<Long, Map<Integer, List<ChoiceRule>>> choices,
                             Map<Long, Map<Long, Integer>> qualRanks,
+                            Map<Long, Long> batch2ParentSchools,
                             int l) {
         this.students = Collections.unmodifiableMap(new LinkedHashMap<>(students));
         this.plans = Collections.unmodifiableMap(new LinkedHashMap<>(plans));
+        this.quotaRows = Collections.unmodifiableMap(quotaRows);
         this.choices = Collections.unmodifiableMap(choices);
         this.qualRanks = Collections.unmodifiableMap(qualRanks);
+        this.batch2ParentSchools = Collections.unmodifiableMap(new LinkedHashMap<>(batch2ParentSchools));
         this.l = l;
     }
 
@@ -134,17 +143,30 @@ public final class ScenarioCatalog {
     public PlanRule plan(long planId) {
         PlanRule rule = plans.get(planId);
         if (rule == null) {
-            throw new IllegalArgumentException("场景目录里没有该计划：" + planId);
+            throw new IllegalArgumentException("场景目录里没有该计划（若是二批请用 quotaRow）" + "：" + planId);
         }
         return rule;
+    }
+
+    /** 二批名额行（高中×初中二维行）；没有该初中的名额时返回 null */
+    public PlanRule quotaRow(long planId, String juniorId) {
+        return quotaRows.getOrDefault(planId, Map.of()).get(juniorId);
+    }
+
+    /** 二批某学校的全部名额行（按初中） */
+    public List<PlanRule> quotaRowsOf(long planId) {
+        return List.copyOf(quotaRows.getOrDefault(planId, Map.of()).values());
     }
 
     public List<StudentRule> students() {
         return List.copyOf(students.values());
     }
 
+    /** 全部计划行：普通计划 + 二批名额行 */
     public List<PlanRule> plans() {
-        return List.copyOf(plans.values());
+        List<PlanRule> all = new ArrayList<>(plans.values());
+        quotaRows.values().forEach(m -> all.addAll(m.values()));
+        return all;
     }
 
     /** 某考生某批次的志愿（按志愿序号升序）；未填报返回空列表 */
@@ -157,14 +179,46 @@ public final class ScenarioCatalog {
         return qualRanks.getOrDefault(studentId, Map.of()).get(schoolId);
     }
 
-    /** 某一批次内的全部计划 */
+    /** 某一批次内的全部普通计划（二批返回空，请用 {@link #quotaRowsOf}） */
     public List<PlanRule> plansInBatch(int batch) {
         return plans.values().stream().filter(p -> p.batch() == batch).toList();
     }
 
-    /** 需要预置余额行的计划：初始名额 &gt; 0 的行（二批按名额行，其余按计划行） */
+    /** 需要预置余额行的计划：普通计划（初始名额 &gt; 0）＋ 二批全部名额行 */
     public List<PlanRule> balanceSeededPlans() {
-        return plans.values().stream().filter(p -> p.initialQuota() > 0).toList();
+        List<PlanRule> seeded = new ArrayList<>();
+        plans.values().stream().filter(p -> p.initialQuota() > 0).forEach(seeded::add);
+        quotaRows.values().forEach(m -> seeded.addAll(m.values()));
+        return seeded;
+    }
+
+    /** 二批逻辑计划 → 高中（结转来源用） */
+    public Map<Long, Long> batch2ParentSchools() {
+        return batch2ParentSchools;
+    }
+
+    /** 某批次某个志愿序号指向某学校的全部志愿（按考生编号） */
+    public List<ChoiceRule> choicesInSchool(int batch, int order, long schoolId) {
+        List<ChoiceRule> matched = new ArrayList<>();
+        for (List<ChoiceRule> byOrder : allChoices(batch)) {
+            for (ChoiceRule choice : byOrder) {
+                if (choice.order() == order && choice.schoolId() == schoolId) {
+                    matched.add(choice);
+                }
+            }
+        }
+        return matched;
+    }
+
+    private List<List<ChoiceRule>> allChoices(int batch) {
+        List<List<ChoiceRule>> result = new ArrayList<>();
+        choices.values().forEach(byBatch -> {
+            List<ChoiceRule> list = byBatch.get(batch);
+            if (list != null) {
+                result.add(list);
+            }
+        });
+        return result;
     }
 
     // ------------------------------------------------------------------
@@ -180,9 +234,12 @@ public final class ScenarioCatalog {
         private final int l;
         private final Map<Long, StudentRule> students = new LinkedHashMap<>();
         private final Map<Long, PlanRule> plans = new LinkedHashMap<>();
+        private final Map<Long, Map<String, PlanRule>> quotaRows = new LinkedHashMap<>();
         private final Map<Long, Map<Integer, List<ChoiceRule>>> choices = new LinkedHashMap<>();
         private final Map<Long, Map<Long, Integer>> qualRanks = new LinkedHashMap<>();
         private final Set<String> seenTieRanks = new LinkedHashSet<>();
+        /** 二批逻辑计划 → 高中（只登记存在性，余额由名额行承载） */
+        private final Map<Long, Long> batch2ParentSchools = new LinkedHashMap<>();
 
         private Builder(int l) {
             if (l < 0) {
@@ -209,9 +266,13 @@ public final class ScenarioCatalog {
             return plan(planId, batch, category, controlLine, schoolId, null, initialQuota, null);
         }
 
-        /** 完整版：二批名额行或需要挂 parentPlanId 时使用 */
+        /** 完整版：需要显式指定 juniorId / parentPlanId 时使用（一般直接用 quotaRow） */
         public Builder plan(long planId, int batch, String category, Integer controlLine,
                             long schoolId, String juniorId, int initialQuota, Long parentPlanId) {
+            if (batch == 2) {
+                throw new IllegalArgumentException(
+                        "二批请用 quotaRow(planId, schoolId, juniorId, quota, parentPlanId)，二批余额按高中×初中切分：planId=" + planId);
+            }
             PlanRule rule = new PlanRule(planId, batch, category, controlLine, schoolId, juniorId, initialQuota, parentPlanId);
             if (plans.putIfAbsent(planId, rule) != null) {
                 throw new IllegalArgumentException("重复计划编号：" + planId);
@@ -219,9 +280,35 @@ public final class ScenarioCatalog {
             return this;
         }
 
-        /** 二批名额行（高中×初中二维行）：默认挂在二批计划 {@code parentPlanId} 下 */
+        /**
+         * 二批名额行（高中×初中二维行）。
+         *
+         * <p>同一二批计划下不同初中各一行，共用 planId（余额 key = planId + juniorId），
+         * 这与数据库 run_plan_balance 的 UNIQUE(run_id, plan_id, uk_junior) 一致。</p>
+         */
         public Builder quotaRow(long planId, long schoolId, String juniorId, int initialQuota, long parentPlanId) {
-            return plan(planId, 2, "名额分配", null, schoolId, juniorId, initialQuota, parentPlanId);
+            if (juniorId == null || juniorId.isBlank()) {
+                throw new IllegalArgumentException("二批名额行必须指定初中：" + planId);
+            }
+            batch2ParentSchools.put(parentPlanId, schoolId);
+            PlanRule rule = new PlanRule(planId, 2, "名额分配", null, schoolId, juniorId, initialQuota, parentPlanId);
+            Map<String, PlanRule> byJunior = quotaRows.computeIfAbsent(planId, k -> new LinkedHashMap<>());
+            if (byJunior.putIfAbsent(juniorId, rule) != null) {
+                throw new IllegalArgumentException("重复名额行：planId=" + planId + ", juniorId=" + juniorId);
+            }
+            return this;
+        }
+
+        /**
+         * 只登记「二批计划」这个逻辑计划的存在（不产生余额行）。
+         *
+         * <p>真实数据里二批按「高中×初中」切名额行，二批计划本身没有独立余额；
+         * 但志愿校验需要知道该学校在二批有接收计划。用本方法登记即可，
+         * 不必造一行 initialQuota=0 的假计划——假计划会污染余额行与不变量检查。</p>
+         */
+        public Builder batch2Parent(long planId, long schoolId) {
+            batch2ParentSchools.put(planId, schoolId);
+            return this;
         }
 
         public Builder choice(long studentId, int batch, int order, long schoolId) {
@@ -262,8 +349,12 @@ public final class ScenarioCatalog {
                     int batch = byBatch.getKey();
                     Set<Long> schoolsInBatch = new LinkedHashSet<>();
                     plans.values().stream()
-                            .filter(p -> p.batch() == batch && !p.isJuniorQuotaRow())
+                            .filter(p -> p.batch() == batch)
                             .forEach(p -> schoolsInBatch.add(p.schoolId()));
+                    if (batch == 2) {
+                        // 二批的接收计划以「逻辑计划（父计划）」登记，余额行按高中×初中切分
+                        schoolsInBatch.addAll(batch2ParentSchools.values());
+                    }
                     for (ChoiceRule choice : byBatch.getValue()) {
                         if (!schoolsInBatch.contains(choice.schoolId())) {
                             throw new IllegalArgumentException("R-I04 无效计划：考生 " + studentId
@@ -272,7 +363,7 @@ public final class ScenarioCatalog {
                     }
                 }
             }
-            return new ScenarioCatalog(students, plans, choices, qualRanks, l);
+            return new ScenarioCatalog(students, plans, quotaRows, choices, qualRanks, batch2ParentSchools, l);
         }
     }
 

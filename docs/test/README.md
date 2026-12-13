@@ -13,10 +13,16 @@ backend/src/test/java/com/gzhu/admission/testsupport/
 ├── SystemInvariants.java       五条系统不变量 + 轮次顺序的可复用断言
 ├── EngineUnderTest.java        被测引擎契约（B 的适配点）
 ├── TestRun.java                一次运行的组装 + L3/L4 便捷断言
-├── FakeEngine.java            自测用引擎替身（证明测试基建能跑通，不是 B 的实现）
+├── FakeEngine.java             参考实现的引擎替身（与 E 的核算器同结构，用于自测与对答案）
+├── EPretestLoader.java         E 的 12 场景输入 + 预期 CSV 加载器
+├── SlipCaseLoader.java         H 的滑档案例数据集加载器
 ├── InMemoryStateWriterTest.java  替身自身的契约自测（9 项）
-└── SystemInvariantsTest.java     不变量正向全流程 + 反向抓错（10 项）
+├── SystemInvariantsTest.java     不变量正向全流程 + 反向抓错（10 项）
+├── Scenario12BaselineTest.java   12 场景 × E 的预期逐条对答案（14 项）
+└── SlipCaseCrossValidationTest.java  H 数据集端到端校验（9 项）
 docs/test/scenario-design.md      12 个必测场景 → 断言清单（与 E 对齐用）
+docs/dataset/ + docs/expected-results/   E 的输入与预期（来自 E 的 PR #43，tag pre-test-v1）
+docs/test/slip-cases/              H 的滑档案例数据与预期
 ```
 
 设计原则：**不依赖 MySQL、不启动 Spring 容器**。引擎是纯内存算法层（只经 StateWriter 写状态），
@@ -29,16 +35,38 @@ cd backend
 # 只跑测试基建（不需要数据库）
 mvn -B test -Dtest="InMemoryStateWriterTest,SystemInvariantsTest"
 
-# 跑全部测试（后续接入 12 场景后）
+# 全部测试
 mvn -B test
 ```
 
-当前预期结果：
+当前预期结果（42 项，全绿）：
 
 ```
-Tests run: 9,  Failures: 0  -- InMemoryStateWriterTest
-Tests run: 10, Failures: 0  -- SystemInvariantsTest
+Tests run:  9, Failures: 0  InMemoryStateWriterTest          # 替身契约自测
+Tests run: 10, Failures: 0  SystemInvariantsTest             # 不变量正向 + 反向抓错
+Tests run: 14, Failures: 0  Scenario12BaselineTest           # 12 场景 × E 的预期
+Tests run:  9, Failures: 0  SlipCaseCrossValidationTest      # H 的数据集
 ```
+
+### 2.1 E 的 12 场景数据从哪来
+
+`Scenario12BaselineTest` 优先读 `../docs/dataset`（E 的 PR 合并进 main 后的位置）。
+E 的 PR（#43, `feature/pretest-e`）尚未合并时，本地这样准备：
+
+```bash
+# 在仓库根目录执行
+git fetch origin feature/pretest-e
+git worktree add --detach ../.pretest-e pre-test-v1   # 或 origin/feature/pretest-e
+```
+
+测试会自动回退到 `../../.pretest-e/docs/dataset`；也可以用环境变量显式指定：
+
+```powershell
+$env:PRETEST_DATA_DIR = "D:\...\senior-high-admission-system\.pretest-e\docs\dataset"
+```
+
+找不到数据时，`Scenario12BaselineTest` 用 JUnit assumption **跳过**（不是失败），
+不会因为别人的目录没就位而误报。
 
 ## 三、五条系统不变量的口径
 
@@ -75,8 +103,11 @@ public final class RealEngineAdapter implements EngineUnderTest {
 }
 ```
 
-接入后，把 `SystemInvariantsTest#runMixed()` 里的 `FakeEngine` 换成适配器、再填
-`Scenario12BaselineTest` 的 12 组数据即可。**测试代码一行不用改。**
+接入后，把 `SystemInvariantsTest#runMixed()` 与 `Scenario12BaselineTest#engine(...)`
+里的 `FakeEngine` 换成适配器即可。**测试代码一行不用改。**
+
+对照口径：E 的推演已封版（`pre-test-v1`），12 场景的预期结果就是验收规格书；
+若 B 的引擎与预期不一致，按规划书「以 E 的封版推演为准」，差异写入对照报告并回给 B，而不是改预期。
 
 ## 五、与 C 的落库结果对接（跨过「内存替身」这一层）
 
@@ -97,7 +128,13 @@ F 侧不猜字段，以 `docs/database/database-design.md` 为准。
 ## 六、12 个必测场景
 
 见 [`docs/test/scenario-design.md`](../test/scenario-design.md)（与 E 的小数据集、人工推演一一对应）。
-`Scenario12BaselineTest` 是骨架：12 个场景已占位并标注规则号，**等 E 的推演封版后填数据即可启用**。
+
+- 输入：`docs/dataset/scenes/sc-01.json ~ sc-12.json`
+- 预期：`docs/expected-results/scene-01.csv ~ scene-12.csv`
+- 执行：`Scenario12BaselineTest` 逐场景比对「逐轮日志（批次/梯度/志愿轮次/计划/动作/当时余额/原因）
+  + 计划余额 + 结转条数与金额」，并先校验五条系统不变量。
+
+当前 12 个场景全部与 E 的预期一致（`FakeEngine` 为被测对象；B 的引擎接入后换成适配器重跑）。
 
 ## 七、预期/实际对照报告模板
 
