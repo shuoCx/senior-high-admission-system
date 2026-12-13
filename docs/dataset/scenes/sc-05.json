@@ -1,0 +1,131 @@
+{
+  "datasetId": "SC-05",
+  "title": "第二批名额隔离：外校高分考生不得挤占本校名额（R-G01/G02/G03）",
+  "rules": "R-G01 R-G02 R-G03",
+  "question": "101 给 J01 两个名额、J02 一个名额，J02 两名高分考生竞争本校名额，会不会挤掉 J01 的低分考生？",
+  "note": "错误实现（按高中汇总 3 个名额、跨初中按分数排）会录 S03/S04/S01 而挤掉 S02，正确答案是 J01 名额行录 S01、S02，J02 名额行只录 S03。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "胡俊杰",
+      "juniorId": "J01",
+      "score": 690,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "郭欣怡",
+      "juniorId": "J01",
+      "score": 680,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S03",
+      "name": "何嘉树",
+      "juniorId": "J02",
+      "score": 720,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S04",
+      "name": "高子豪",
+      "juniorId": "J02",
+      "score": 710,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1200,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 0,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1201,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": "J01",
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1202,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": "J02",
+      "parentPlanId": 1200
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S03",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S04",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    }
+  ],
+  "qualifications": []
+}

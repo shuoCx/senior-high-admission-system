@@ -1,0 +1,114 @@
+{
+  "datasetId": "SC-04",
+  "title": "第一批按考核排名录取，与总分和梯度无关（R-F01 / F04）",
+  "rules": "R-F01 R-F04",
+  "question": "一批 2 个名额，考核排名与总分相反：按排名还是按分数录？",
+  "note": "预期按考核排名录 S02(650)、S03(600)，总分最高的 S01(720) 落选；日志梯度固定记 0（R-F04 不走梯度）。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "孙浩然",
+      "juniorId": "J01",
+      "score": 720,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "马诗涵",
+      "juniorId": "J02",
+      "score": 650,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S03",
+      "name": "朱可欣",
+      "juniorId": "J01",
+      "score": 600,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1101,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 101,
+      "controlLine": 590,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S03",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    }
+  ],
+  "qualifications": [
+    {
+      "studentId": "S01",
+      "schoolId": 101,
+      "examRank": 3
+    },
+    {
+      "studentId": "S02",
+      "schoolId": 101,
+      "examRank": 1
+    },
+    {
+      "studentId": "S03",
+      "schoolId": 101,
+      "examRank": 2
+    }
+  ]
+}

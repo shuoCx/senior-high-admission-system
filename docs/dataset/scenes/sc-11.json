@@ -1,0 +1,98 @@
+{
+  "datasetId": "SC-11",
+  "title": "无人录取：最低分与末位考生为 null，前端显示「无」（R-K04）",
+  "rules": "R-K04",
+  "question": "某计划有 3 人填报但无人达线：统计字段该是 0 还是「无」？",
+  "note": "三人分数均 < L(492)，R-B06 规定不参与投档：0 人录取、1301 余额保持 2；统计接口必须返回 null（前端「无」），不得用 0 占位。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "朱可欣",
+      "juniorId": "J01",
+      "score": 480,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "胡俊杰",
+      "juniorId": "J02",
+      "score": 470,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S03",
+      "name": "郭欣怡",
+      "juniorId": "J01",
+      "score": 491,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S03",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    }
+  ],
+  "qualifications": []
+}
