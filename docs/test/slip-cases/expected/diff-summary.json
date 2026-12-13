@@ -1,0 +1,73 @@
+{
+  "variant-a1": [
+    {
+      "studentId": 18,
+      "name": "秦朗",
+      "score": 630,
+      "baseline": {
+        "batch": 4,
+        "planId": 121,
+        "choiceOrder": 1,
+        "score": 630
+      },
+      "variant": {
+        "batch": 3,
+        "planId": 103,
+        "choiceOrder": 1,
+        "score": 630
+      }
+    },
+    {
+      "studentId": 21,
+      "name": "许嘉禾",
+      "score": 601,
+      "baseline": {
+        "batch": 3,
+        "planId": 103,
+        "choiceOrder": 1,
+        "score": 601
+      },
+      "variant": null
+    }
+  ],
+  "variant-b1": [
+    {
+      "studentId": 20,
+      "name": "高博文",
+      "score": 626,
+      "baseline": null,
+      "variant": {
+        "batch": 3,
+        "planId": 103,
+        "choiceOrder": 1,
+        "score": 626
+      }
+    },
+    {
+      "studentId": 21,
+      "name": "许嘉禾",
+      "score": 601,
+      "baseline": {
+        "batch": 3,
+        "planId": 103,
+        "choiceOrder": 1,
+        "score": 601
+      },
+      "variant": null
+    }
+  ],
+  "variant-b2": [
+    {
+      "studentId": 20,
+      "name": "高博文",
+      "score": 626,
+      "baseline": null,
+      "variant": {
+        "batch": 4,
+        "planId": 121,
+        "choiceOrder": 1,
+        "score": 626
+      }
+    }
+  ]
+}

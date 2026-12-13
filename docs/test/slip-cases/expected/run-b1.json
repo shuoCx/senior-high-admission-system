@@ -1,0 +1,515 @@
+{
+  "run": "variant-b1",
+  "params": {
+    "g1": 712,
+    "delta": 40,
+    "l": 492
+  },
+  "admissionOrder": [
+    {
+      "admitSeq": 1,
+      "studentId": 1,
+      "name": "罗梓萱",
+      "score": 748,
+      "batch": 1,
+      "planId": 101,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 0,
+      "choiceRound": 0
+    },
+    {
+      "admitSeq": 2,
+      "studentId": 2,
+      "name": "陈子墨",
+      "score": 735,
+      "batch": 1,
+      "planId": 111,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 0,
+      "choiceRound": 0
+    },
+    {
+      "admitSeq": 3,
+      "studentId": 3,
+      "name": "邓雨桐",
+      "score": 715,
+      "batch": 2,
+      "planId": 112,
+      "juniorId": "J001",
+      "choiceOrder": 1,
+      "gradLevel": 1,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 4,
+      "studentId": 5,
+      "name": "何梓英",
+      "score": 703,
+      "batch": 2,
+      "planId": 102,
+      "juniorId": "J001",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 5,
+      "studentId": 6,
+      "name": "潘杰明",
+      "score": 697,
+      "batch": 2,
+      "planId": 102,
+      "juniorId": "J002",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 6,
+      "studentId": 8,
+      "name": "钟远勇",
+      "score": 684,
+      "batch": 2,
+      "planId": 102,
+      "juniorId": "J002",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 7,
+      "studentId": 9,
+      "name": "姚轩静",
+      "score": 676,
+      "batch": 2,
+      "planId": 102,
+      "juniorId": "J001",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 8,
+      "studentId": 4,
+      "name": "孔怡梓",
+      "score": 709,
+      "batch": 2,
+      "planId": 112,
+      "juniorId": "J002",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 9,
+      "studentId": 7,
+      "name": "杜娟超",
+      "score": 690,
+      "batch": 2,
+      "planId": 112,
+      "juniorId": "J001",
+      "choiceOrder": 1,
+      "gradLevel": 2,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 10,
+      "studentId": 17,
+      "name": "魏丽佑",
+      "score": 660,
+      "batch": 2,
+      "planId": 102,
+      "juniorId": "J001",
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 11,
+      "studentId": 12,
+      "name": "程军宇",
+      "score": 650,
+      "batch": 2,
+      "planId": 112,
+      "juniorId": "J002",
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 12,
+      "studentId": 32,
+      "name": "吴佳宁",
+      "score": 644,
+      "batch": 2,
+      "planId": 112,
+      "juniorId": "J002",
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 13,
+      "studentId": 13,
+      "name": "朱彦霖",
+      "score": 638,
+      "batch": 3,
+      "planId": 103,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 14,
+      "studentId": 15,
+      "name": "刘雨佑",
+      "score": 635,
+      "batch": 3,
+      "planId": 103,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 15,
+      "studentId": 16,
+      "name": "邹梓伟",
+      "score": 634,
+      "batch": 3,
+      "planId": 103,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 16,
+      "studentId": 10,
+      "name": "石秀志",
+      "score": 668,
+      "batch": 3,
+      "planId": 113,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 17,
+      "studentId": 11,
+      "name": "潘梓艳",
+      "score": 655,
+      "batch": 3,
+      "planId": 113,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 18,
+      "studentId": 14,
+      "name": "苏萱宇",
+      "score": 645,
+      "batch": 3,
+      "planId": 113,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 19,
+      "studentId": 31,
+      "name": "郑文博",
+      "score": 640,
+      "batch": 3,
+      "planId": 113,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 3,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 20,
+      "studentId": 20,
+      "name": "高博文",
+      "score": 626,
+      "batch": 3,
+      "planId": 103,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 4,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 21,
+      "studentId": 18,
+      "name": "秦朗",
+      "score": 630,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 4,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 22,
+      "studentId": 19,
+      "name": "余志超",
+      "score": 628,
+      "batch": 4,
+      "planId": 122,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 4,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 23,
+      "studentId": 22,
+      "name": "叶明丽",
+      "score": 585,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 5,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 24,
+      "studentId": 23,
+      "name": "罗娜军",
+      "score": 578,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 5,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 25,
+      "studentId": 24,
+      "name": "潘杰梓",
+      "score": 570,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 5,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 26,
+      "studentId": 25,
+      "name": "张平刚",
+      "score": 540,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 6,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 27,
+      "studentId": 26,
+      "name": "林子涵",
+      "score": 525,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 6,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 28,
+      "studentId": 27,
+      "name": "何思远",
+      "score": 505,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 7,
+      "choiceRound": 1
+    },
+    {
+      "admitSeq": 29,
+      "studentId": 28,
+      "name": "苏雨桐",
+      "score": 496,
+      "batch": 4,
+      "planId": 121,
+      "juniorId": null,
+      "choiceOrder": 1,
+      "gradLevel": 7,
+      "choiceRound": 1
+    }
+  ],
+  "planStats": {
+    "101": {
+      "admittedCount": 1,
+      "minScore": 748,
+      "minScoreStudent": "罗梓萱",
+      "lastStudent": "罗梓萱",
+      "lastScore": 748,
+      "lastChoiceOrder": 1
+    },
+    "111": {
+      "admittedCount": 1,
+      "minScore": 735,
+      "minScoreStudent": "陈子墨",
+      "lastStudent": "陈子墨",
+      "lastScore": 735,
+      "lastChoiceOrder": 1
+    },
+    "112": {
+      "admittedCount": 5,
+      "minScore": 644,
+      "minScoreStudent": "吴佳宁",
+      "lastStudent": "吴佳宁",
+      "lastScore": 644,
+      "lastChoiceOrder": 1
+    },
+    "102": {
+      "admittedCount": 5,
+      "minScore": 660,
+      "minScoreStudent": "魏丽佑",
+      "lastStudent": "魏丽佑",
+      "lastScore": 660,
+      "lastChoiceOrder": 1
+    },
+    "103": {
+      "admittedCount": 4,
+      "minScore": 626,
+      "minScoreStudent": "高博文",
+      "lastStudent": "高博文",
+      "lastScore": 626,
+      "lastChoiceOrder": 1
+    },
+    "113": {
+      "admittedCount": 4,
+      "minScore": 640,
+      "minScoreStudent": "郑文博",
+      "lastStudent": "郑文博",
+      "lastScore": 640,
+      "lastChoiceOrder": 1
+    },
+    "121": {
+      "admittedCount": 8,
+      "minScore": 496,
+      "minScoreStudent": "苏雨桐",
+      "lastStudent": "苏雨桐",
+      "lastScore": 496,
+      "lastChoiceOrder": 1
+    },
+    "122": {
+      "admittedCount": 1,
+      "minScore": 628,
+      "minScoreStudent": "余志超",
+      "lastStudent": "余志超",
+      "lastScore": 628,
+      "lastChoiceOrder": 1
+    }
+  },
+  "balances": [
+    {
+      "plan_id": 101,
+      "junior_id": null,
+      "initial_quota": 1,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 102,
+      "junior_id": "J001",
+      "initial_quota": 3,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 102,
+      "junior_id": "J002",
+      "initial_quota": 2,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 103,
+      "junior_id": null,
+      "initial_quota": 4,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 111,
+      "junior_id": null,
+      "initial_quota": 1,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 112,
+      "junior_id": "J001",
+      "initial_quota": 2,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 112,
+      "junior_id": "J002",
+      "initial_quota": 3,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 113,
+      "junior_id": null,
+      "initial_quota": 4,
+      "transferred_in": 0,
+      "remaining": 0
+    },
+    {
+      "plan_id": 121,
+      "junior_id": null,
+      "initial_quota": 20,
+      "transferred_in": 0,
+      "remaining": 12
+    },
+    {
+      "plan_id": 122,
+      "junior_id": null,
+      "initial_quota": 1,
+      "transferred_in": 0,
+      "remaining": 0
+    }
+  ],
+  "transfers": [],
+  "unadmitted": [
+    {
+      "studentId": 21,
+      "name": "许嘉禾",
+      "score": 601
+    },
+    {
+      "studentId": 29,
+      "name": "王梓萱",
+      "score": 488
+    },
+    {
+      "studentId": 30,
+      "name": "陈嘉树",
+      "score": 470
+    }
+  ],
+  "invariantIssues": []
+}
