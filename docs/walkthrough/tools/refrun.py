@@ -315,15 +315,30 @@ def csv_rows(cat, run, scene_id):
                      st["tieRank"], rec["batch"], rec["grad"] if rec["grad"] else "",
                      rec["choice"], plan["schoolId"], rec["planId"], rec["juniorId"] or "",
                      rec["action"], rec["balance_after"], rec["reason"] or ""])
+    admitted_count = {}
+    for rec in run.admitted.values():
+        k = (rec["planId"], rec["juniorId"])
+        admitted_count[k] = admitted_count.get(k, 0) + 1
     for key in sorted(run.init, key=lambda k: (k[0], k[1] or "")):
         plan_id, jid = key
         plan = cat.plans[plan_id]
         rows.append([scene_id, "计划结算", "", "", "", "", "", plan["batch"], "", "",
-                     plan["schoolId"], plan_id, jid or "", "余额", run.bal[key], ""])
+                     plan["schoolId"], plan_id, jid or "", "余额", run.bal[key],
+                     "初始 %d 转入 %d 已录 %d" % (run.init[key], run.transferred_in[key],
+                                                  admitted_count.get(key, 0))])
+    # 结转行（R-H02/H03/H07）：动作=结转，计划编号=去向计划，当时余额=结转后去向计划剩余，
+    # 原因列写来源计划与逐初中明细，供 F 的 L4「流水」断言逐条对。
+    for t in run.transfer_log:
+        to_plan = cat.plans[t["toPlanId"]]
+        detail = "、".join("%s %d" % (d["juniorId"], d["amount"]) for d in t["details"]) or "无（一批整体结转，不按初中拆分）"
+        rows.append([scene_id, "结转", "", "", "", "", "", to_plan["batch"], "", "",
+                     to_plan["schoolId"], t["toPlanId"], "", "结转", run.bal[(t["toPlanId"], None)],
+                     "来源 %d，金额 %d，明细 %s" % (t["fromPlanId"], t["amount"], detail)])
     # 汇总行：动作列写死「录取人数」，当时余额列放人数，原因列放考生规模；便于对答案时先看总数
     rows.append([scene_id, "汇总", "", "", "", "", "", "", "", "", "", "", "",
                  "录取人数", len(run.admitted),
-                 "考生 %d 人 / 未录取 %d 人" % (len(cat.students), len(cat.students) - len(run.admitted))])
+                 "考生 %d 人 / 未录取 %d 人 / 结转 %d 条"
+                 % (len(cat.students), len(cat.students) - len(run.admitted), len(run.transfer_log))])
     return rows
 
 
