@@ -11,11 +11,12 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * 12 个必测场景的基线对照（SC-01 … SC-12），与 E 的人工推演逐条对答案。
@@ -183,12 +184,34 @@ class Scenario12BaselineTest {
     @DisplayName("SC-10 最低分 ≠ 末位考生分数（R-K01/K02/K03）")
     void sc10() throws Exception {
         verifySingle(10);
+
+        // 统计口径显式断言（E 推演 §SC-10：3 人录取，最低分 640 志愿 1，末位 650 志愿 3）
+        TestRun run = runOf(10);
+        PlanStat stat = statOf(run, 1301, null);
+        assertEquals(3, stat.count(), "SC-10 计划 1301 应录 3 人");
+        assertEquals(640, stat.minScore(), "最低录取分 = min(总分)（R-K01）");
+        assertEquals(1, stat.minTieRank(), "最低分者的同分序号");
+        assertEquals(3, stat.lastChoice(), "末位考生的志愿序号（R-K02）");
+        assertEquals(650, stat.lastScore(), "末位考生分数（R-K02）");
+        assertEquals(1, stat.lastTieRank(), "末位考生的同分序号");
+        assertTrue(!Objects.equals(stat.minScore(), stat.lastScore()),
+                "最低分与末位分数不得混算（R-K03）");
     }
 
     @Test
     @DisplayName("SC-11 无人录取显示「无」（R-K04）")
     void sc11() throws Exception {
         verifySingle(11);
+
+        // 无人录取时统计字段必须为 null 而不是 0（R-K04）
+        TestRun run = runOf(11);
+        assertEquals(0, run.writer().admits().size(), "SC-11 不应有任何录取");
+        assertEquals(2, run.remainingOf(1301, null), "无人达线，计划名额一个没动（R-B06）");
+        PlanStat stat = statOf(run, 1301, null);
+        assertEquals(0, stat.count(), "录取数为 0");
+        assertNull(stat.minScore(), "无人录取时最低分必须是 null（R-K04）");
+        assertNull(stat.lastScore(), "无人录取时末位考生必须是 null（R-K04）");
+        assertNull(stat.lastChoice(), "无人录取时末位志愿序号必须是 null（R-K04）");
     }
 
     @Test
@@ -202,6 +225,60 @@ class Scenario12BaselineTest {
         List<EPretestLoader.Scene> all = EPretestLoader.loadAllScenes(dir);
         EPretestLoader.Scene scene = all.get(index - 1);
         verifyScene(dir, scene);
+    }
+
+    /** 取第 index 个场景跑一遍（供统计口径断言二次使用） */
+    private static TestRun runOf(int index) throws Exception {
+        Path dir = datasetDir();
+        List<EPretestLoader.Scene> all = EPretestLoader.loadAllScenes(dir);
+        EPretestLoader.Scene scene = all.get(index - 1);
+        return TestRun.of(scene.catalog(), engine(scene));
+    }
+
+    // ------------------------------------------------------------------
+    // 统计口径（R-K01~K04）：从录取记录回算计划五字段，不依赖引擎内部统计
+    // ------------------------------------------------------------------
+
+    /**
+     * 计划级统计快照。null 表示「无」——无人录取时最低分/末位考生必须是 null 而非 0（R-K04）。
+     *
+     * @param count       录取人数（R-K01）
+     * @param minScore    最低录取分（按总分，同分取序号小者）（R-K01）
+     * @param minTieRank  最低分者的同分序号
+     * @param lastChoice  末位考生的志愿序号（R-K02）
+     * @param lastScore   末位考生的分数（R-K02）
+     * @param lastTieRank 末位考生的同分序号
+     */
+    private record PlanStat(int count, Integer minScore, Integer minTieRank,
+                            Integer lastChoice, Integer lastScore, Integer lastTieRank) {
+    }
+
+    /**
+     * 按 planId（+ juniorId）回算统计五字段。
+     *
+     * <p>「末位考生」= admitSeq 最大的那位——即本计划最后一个被录取的人，与任务书「末位考生信息」同义。
+     * 「最低录取分」= 全部录取者中总分最低者，与末位考生可能不是同一人（R-K03 的核心）。</p>
+     */
+    private static PlanStat statOf(TestRun run, long planId, String juniorId) {
+        List<InMemoryStateWriter.AdmitRecord> records = new ArrayList<>(run.writer().admits().stream()
+                .filter(r -> r.planId() == planId && Objects.equals(r.juniorId(), juniorId))
+                .toList());
+        if (records.isEmpty()) {
+            return new PlanStat(0, null, null, null, null, null);
+        }
+        records.sort(Comparator.comparingLong(InMemoryStateWriter.AdmitRecord::admitSeq));
+        InMemoryStateWriter.AdmitRecord last = records.get(records.size() - 1);
+        InMemoryStateWriter.AdmitRecord lowest = records.stream()
+                .min(Comparator.comparingInt((InMemoryStateWriter.AdmitRecord r) ->
+                                run.catalog().student(r.studentId()).score())
+                        .thenComparingInt(r -> run.catalog().student(r.studentId()).tieRank()))
+                .orElseThrow();
+        return new PlanStat(records.size(),
+                run.catalog().student(lowest.studentId()).score(),
+                run.catalog().student(lowest.studentId()).tieRank(),
+                last.choiceOrder(),
+                run.catalog().student(last.studentId()).score(),
+                run.catalog().student(last.studentId()).tieRank());
     }
 
     // ------------------------------------------------------------------
