@@ -1,4 +1,4 @@
-package com.admission.engine;
+package com.gzhu.admission.engine;
 
 public class AdmissionEngine {
     public String execute(Object ctx) {
