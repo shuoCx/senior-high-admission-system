@@ -20,6 +20,12 @@ public class PlanBalanceDTO {
     /** 计划类别 */
     private Integer category;
 
+    /** 名额分配初中编号（仅二批按「高中×初中」拆分的行有值，R-G03） */
+    private String juniorId;
+
+    /** 名额分配初中校名（仅二批行有值） */
+    private String juniorName;
+
     /** 初始名额 */
     private Integer initialQuota;
 
