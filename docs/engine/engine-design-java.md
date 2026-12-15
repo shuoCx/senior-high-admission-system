@@ -97,14 +97,16 @@ Map<Integer, Map<Integer, Map<Long, Map<String, List<Student>>>>> groups;
 再按 §2.2 的 `(g, v)` 取该轮次的组。
 
 - 正确性不依赖池结构（是否增量只影响性能）；R-L01 用 `admittedSet` 判断即可，不重复录取。
-- 复杂度估算：每轮扫 `N` 人 + 组内排序 `O(k log k)`，总 `O(轮次数 × N)`。以 `N=15 万`、最多约 7 梯度 × 6 志愿 × 4 批 ≈ 30 轮，约 **450 万次过滤**，内存 `N × 40B ≈ 6 MB`——可接受；真正瓶颈是**每轮 new 出 List/Map** 的 GC 压力。
-- 留待 W16 的优化项：① 梯度预分桶复用；② `admittedSet` 惰性删除（不清空池，判断时看集合）；③ 三/四批共用同一份「分数 → 梯度」缓存。
+- 复杂度（粗估，**不作为答辩口径**）：每轮扫 `N` 人 + 组内排序 `O(k log k)`，总 `O(轮次数 × N)`。`N=15 万`、约 30 轮时，仅「过滤」一项约 450 万次比较——但这只算了过滤，**没算每轮构建分组 Map/List 的分配与 GC、组内排序的比较次数**；实际 15 万规模下的瓶颈在 **Map/List 的每轮分配**（见下）。
+- 留待 W16 的优化项：① 梯度预分桶复用（避免每轮重建分组 Map）；② `admittedSet` 惰性删除（不清空池，判断时看集合）；③ 三/四批共用同一份「分数 → 梯度」缓存；④ 15 万规模的性能结论以实测（JFR / JMH）为准，不在文档里报单点估算。
 
 ---
 
 ## 4. 梯度归属与第一批
 
 ### 4.1 梯度归属 `F(score)`（补齐）
+
+> **实现以代码为准**：本节伪代码与 `FakeEngine.bandOf` 逐行对齐；两者如有出入，以 `FakeEngine.bandOf` 为权威，文档仅作说明，不另立口径。
 
 ```
 if score < L → 不参与（R-B06，返回 -1 不入池）
@@ -113,10 +115,12 @@ k = 1
 while (G1 − k·Δ) >= L:
     if score >= G1 − k·Δ → return k+1      // 等号归较高梯度 R-B05
     k++
+// 循环结束：k 为「最后一档」的序号（G1 − (k−1)·Δ 是最后一档的下界，且 < L 前的最后一档）
+// 末档区间 = [L, G1 − (k−1)·Δ − 1]（上界为该档下界减 1）
 return 最后一档（区间 [L, G1−(k−1)·Δ − 1]）
 ```
 
-与 `FakeEngine.bandOf` 同一构造，保证与 E 的推演一致。
+与 `FakeEngine.bandOf` 同一构造，保证与 E 的推演一致（实现时以 `FakeEngine.bandOf` 为准）。
 
 ### 4.2 第一批流程（初版遗漏，按骨架 §3.1 补齐）
 
@@ -137,7 +141,10 @@ for 每个第一批计划 P（batch=1）:
     for s in 候选:
         if s ∈ admittedSet → continue
         if Bal(P, null).remain > 0 → admit(s, P, batch=1, grad=0, order=1)  // R-F04 grad 固定 0
-        else → skip(s, P, batch=1, grad=0, order=1, "名额已满（考核排名 " + rank + "）")
+        else:
+            // 注意：rank 在上一个循环里定义，此处已出界，需重新取一次（O(1) 查表）
+            Integer rank = qualRank(s.studentId, P.schoolId)
+            skip(s, P, batch=1, grad=0, order=1, "名额已满（考核排名 " + rank + "）")
 ```
 
 关键点：
@@ -160,6 +167,7 @@ for 每个第一批计划 P（batch=1）:
   "710分/志愿2/同分序31"
   ```
   （`SkipCmd` 只要求 String，格式由引擎定；`admission_log.last_admitted_info VARCHAR(128)`）。
+- **格式口径（已核实，待 B 确认）**：上面这个 `"710分/志愿2/同分序31"` 取自 `SkipCmd.java` 的注释示例（C 写的契约注释），**不是 E 的封版 CSV**——核实过 `docs/expected-results/scene-*.csv` 共 16 列，**没有「末位信息」这一列**；F 的 `EPretestLoader.TraceRow` 与 `Scenario12BaselineTest` 都只比 `reason` 和 `sameReason`，**不比对 `lastAdmittedInfo`**。所以当前 12 场景对照不会因为该列格式报 diff；格式仍以 `SkipCmd` 注释为准（`VARCHAR(128)` 内）。若后续把末位信息纳入对照，以本文档写明的格式为准，并在对照前与 E 对齐。
 - **为什么缓存**：skip 时若反查「该计划最大 admitSeq 的录取记录」，在 240 万条日志量级上是 O(计划数 × 日志) 全扫；录取时顺手记一份是 O(1) 读，符合骨架 §3.4「末位信息缓存」的意图。
 - **注意**：`skip` 的原因不止「名额已满」——「未达计划控制线」「不在自招资格名单」这类筛选阶段的 skip **没有**末位信息（该计划此时还没录满、或还没开始投），`lastAdmittedInfo` 传 null；二批按 `(planId, juniorId)` 各自独立一份末位信息。
 
@@ -218,3 +226,14 @@ for 每个第一批计划 P（batch=1）:
 | 14. 比较器写法 | P2 | ✅ §1.2 改 `Comparator.comparingInt(...).reversed().thenComparingInt(...)` |
 
 **结论**：P0~P2 全部处理完毕，本文即可作为 `com.gzhu.admission.algorithm` 包实现的依据。
+
+---
+
+## 9. v3 二次修订（对修订稿自身的 4 条反馈）
+
+| # | 反馈 | 处理 |
+|---|---|---|
+| 15 | §4.2 `rank` 变量出界（`for s in 候选` 循环内引用了上一个循环的局部变量） | ✅ 第二个循环内重取 `Integer rank = qualRank(s.studentId, P.schoolId)`，并注明 O(1) 查表 |
+| 16 | §5 末位信息格式来源需要确认 | ✅ 已核实：`docs/expected-results/scene-*.csv` 共 16 列**无「末位信息」列**，`EPretestLoader.TraceRow` 只到 `reason`，12 场景对照**不比对**该字段；格式口径来自 `SkipCmd` 注释，已在 §5 写明来源与「若纳入对照以本文档为准」 |
+| 17 | §4.1 梯度伪代码末档区间易读错 | ✅ 加注「实现以 `FakeEngine.bandOf` 为准」，并解释 k 在循环结束后的含义 |
+| 18 | §3 复杂度 450 万次偏乐观（未算分组 Map/List 分配与排序） | ✅ 改为「仅过滤项粗估、**不作为答辩口径**」，并写明实际瓶颈是每轮 Map/List 分配、15 万规模以实测（JFR/JMH）为准 |
