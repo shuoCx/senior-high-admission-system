@@ -66,13 +66,11 @@ npm run dev
 
 ## 关于数据库
 
-基础框架阶段**默认不连接数据库**，因此后端可直接启动、无需先建库。
+后端默认已连接 MySQL（`admission_db`）。首次部署：
 
-启用数据库的步骤：
-
-1. 执行 `sql/` 下的脚本创建 `admission_db`；
-2. 在 `backend/src/main/resources/application-dev.yml` 填写本机 MySQL 账号密码；
-3. 删除 `application.yml` 中的 `spring.autoconfigure.exclude` 配置。
+1. 执行 `sql/01-schema.sql` → `sql/02-init-data.sql` → `sql/03-sample-data.sql`；
+2. 在本机新建 `backend/src/main/resources/application-local.yml` 填写 MySQL 口令（该文件已被 `.gitignore` 忽略）；
+3. 或直接在仓库根目录执行一键脚本 `.\start.ps1`（详见 `docs/deploy.md`）。
 
 ## 团队分工
 

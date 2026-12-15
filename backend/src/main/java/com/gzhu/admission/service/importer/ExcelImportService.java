@@ -1,9 +1,22 @@
 package com.gzhu.admission.service.importer;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.gzhu.admission.common.ErrorCode;
 import com.gzhu.admission.dto.ImportResultDTO;
 import com.gzhu.admission.dto.RowErrorDTO;
+import com.gzhu.admission.entity.AdmissionPlan;
+import com.gzhu.admission.entity.AdmissionQualification;
+import com.gzhu.admission.entity.Application;
+import com.gzhu.admission.entity.HighSchool;
+import com.gzhu.admission.entity.JuniorSchool;
+import com.gzhu.admission.entity.Student;
 import com.gzhu.admission.exception.BizException;
+import com.gzhu.admission.mapper.AdmissionPlanMapper;
+import com.gzhu.admission.mapper.AdmissionQualificationMapper;
+import com.gzhu.admission.mapper.ApplicationMapper;
+import com.gzhu.admission.mapper.HighSchoolMapper;
+import com.gzhu.admission.mapper.JuniorSchoolMapper;
+import com.gzhu.admission.mapper.StudentMapper;
 import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ss.usermodel.Cell;
@@ -19,16 +32,22 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * Excel 导入解析与格式校验骨架（P0-6）。
+ * Excel 导入解析与校验（P0-6 骨架 + P1-2 五类业务异常）。
  *
- * <p>仅做表头与行级格式校验，通过的行不写入数据库；
- * 五类业务校验（重复考生/非法分数/重复志愿/无效计划/重复同分序号）与落库见 TODO。</p>
+ * <p>校验顺序：表头 → 行级格式 → 业务规则。一次性返回全部错误（行号 + 字段 + 原因 + 业务码），
+ * 不遇到第一个错误就中断；通过校验的行只计入 successCount，本阶段不落库。</p>
+ *
+ * <p>五类业务异常（R-I01~R-I05）：重复考生 1001、非法分数 1002、重复志愿 1003、
+ * 无效计划 1004、重复同分序号 1005。</p>
  */
 @Service
 public class ExcelImportService {
@@ -43,6 +62,30 @@ public class ExcelImportService {
     private static final List<ColDef> QUOTA_SCHEMA = List.of(
             text("junior_id"),
             intRange("allocated_quota", null, null));
+
+    /** 各批次志愿序号上限（R-D01） */
+    private static final Map<Integer, Integer> CHOICE_LIMIT = Map.of(1, 1, 2, 3, 3, 6, 4, 6);
+
+    private final StudentMapper studentMapper;
+    private final HighSchoolMapper highSchoolMapper;
+    private final JuniorSchoolMapper juniorSchoolMapper;
+    private final AdmissionPlanMapper admissionPlanMapper;
+    private final ApplicationMapper applicationMapper;
+    private final AdmissionQualificationMapper admissionQualificationMapper;
+
+    public ExcelImportService(StudentMapper studentMapper,
+                              HighSchoolMapper highSchoolMapper,
+                              JuniorSchoolMapper juniorSchoolMapper,
+                              AdmissionPlanMapper admissionPlanMapper,
+                              ApplicationMapper applicationMapper,
+                              AdmissionQualificationMapper admissionQualificationMapper) {
+        this.studentMapper = studentMapper;
+        this.highSchoolMapper = highSchoolMapper;
+        this.juniorSchoolMapper = juniorSchoolMapper;
+        this.admissionPlanMapper = admissionPlanMapper;
+        this.applicationMapper = applicationMapper;
+        this.admissionQualificationMapper = admissionQualificationMapper;
+    }
 
     static {
         HEADERS.put("schools-high", List.of("school_id", "name", "grade_type", "recruit_batch", "year"));
@@ -90,25 +133,23 @@ public class ExcelImportService {
             throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
         }
 
-        ImportResultDTO result = new ImportResultDTO();
         try (InputStream in = file.getInputStream(); Workbook workbook = WorkbookFactory.create(in)) {
             if (workbook.getNumberOfSheets() == 0) {
                 throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
             }
+            List<RowErrorDTO> errors = new ArrayList<>();
             DataFormatter formatter = new DataFormatter();
             Sheet sheet = workbook.getSheetAt(0);
-            if (!validateHeader(sheet, expectedHeaders, formatter, result)) {
-                result.setErrorCount(result.getErrors().size());
-                return result;
+            if (!validateHeader(sheet, expectedHeaders, formatter, errors)) {
+                return buildResult(List.of(), errors);
             }
-            validateRows(sheet, SCHEMAS.get(entity), formatter, result);
+            ParseOutcome outcome = validateRows(sheet, SCHEMAS.get(entity), formatter, entity, expectedHeaders);
+            errors.addAll(outcome.errors);
+            businessValidate(entity, outcome.validRows, errors);
             if ("plans".equals(entity)) {
-                validateQuotaSheet(workbook, formatter, result);
+                validateQuotaSheet(workbook, formatter, errors);
             }
-            // 通过格式校验的行只计入 successCount，不写数据库。
-            // TODO P1-2 五类业务校验与落库
-            result.setErrorCount(result.getErrors().size());
-            return result;
+            return buildResult(outcome.validRows, errors);
         } catch (BizException e) {
             throw e;
         } catch (IOException | UnsupportedFileFormatException | EncryptedDocumentException e) {
@@ -116,27 +157,46 @@ public class ExcelImportService {
         }
     }
 
+    private ImportResultDTO buildResult(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<Integer> badRows = new HashSet<>();
+        for (RowErrorDTO error : errors) {
+            badRows.add(error.getRow());
+        }
+        int success = 0;
+        for (RowData row : rows) {
+            if (!badRows.contains(row.row())) {
+                success++;
+            }
+        }
+        ImportResultDTO result = new ImportResultDTO();
+        result.setSuccessCount(success);
+        result.setErrors(errors);
+        result.setErrorCount(errors.size());
+        return result;
+    }
+
     /** 校验表头缺列/顺序；不通过时把缺失列写入 errors。 */
     private boolean validateHeader(Sheet sheet, List<String> expected, DataFormatter formatter,
-                                   ImportResultDTO result) {
+                                   List<RowErrorDTO> errors) {
         Row header = sheet.getRow(0);
         boolean ok = true;
         for (int i = 0; i < expected.size(); i++) {
             String name = expected.get(i);
             String actual = header == null ? "" : cellText(header.getCell(i), formatter);
             if (!name.equals(actual)) {
-                result.getErrors().add(new RowErrorDTO(1, name, "缺少列：" + name));
+                errors.add(new RowErrorDTO(1, name, "缺少列：" + name));
                 ok = false;
             }
         }
         return ok;
     }
 
-    /** 逐行校验，一次性收集全部错误；全空行跳过。 */
-    private void validateRows(Sheet sheet, List<ColDef> cols, DataFormatter formatter,
-                              ImportResultDTO result) {
+    /** 逐行格式校验，一次性收集全部错误；全空行跳过。通过格式校验的行进入业务校验。 */
+    private ParseOutcome validateRows(Sheet sheet, List<ColDef> cols, DataFormatter formatter,
+                                      String entity, List<String> headers) {
+        ParseOutcome outcome = new ParseOutcome();
         if (cols == null) {
-            return;
+            return outcome;
         }
         for (int r = 1; r <= sheet.getLastRowNum(); r++) {
             Row row = sheet.getRow(r);
@@ -144,9 +204,11 @@ public class ExcelImportService {
                 continue;
             }
             List<RowErrorDTO> rowErrors = new ArrayList<>();
+            Map<String, String> values = new LinkedHashMap<>();
             for (int c = 0; c < cols.size(); c++) {
                 ColDef def = cols.get(c);
                 String raw = cellText(row.getCell(c), formatter);
+                values.put(headers.get(c), raw);
                 if (raw.isEmpty()) {
                     if (def.required()) {
                         rowErrors.add(new RowErrorDTO(r + 1, def.header(), "必填列不能为空"));
@@ -158,30 +220,320 @@ public class ExcelImportService {
                 }
                 BigDecimal value = parseNumber(raw, def.kind());
                 if (value == null) {
-                    rowErrors.add(new RowErrorDTO(r + 1, def.header(),
+                    rowErrors.add(new RowErrorDTO(formatCode(entity, def.header()), r + 1, def.header(),
                             def.kind() == Kind.INT ? "必须为整数" : "必须为数字"));
                 } else if (outOfRange(value, def)) {
-                    rowErrors.add(new RowErrorDTO(r + 1, def.header(), "超出取值范围：" + rangeText(def)));
+                    rowErrors.add(new RowErrorDTO(formatCode(entity, def.header()), r + 1, def.header(),
+                            "超出取值范围：" + rangeText(def)));
                 }
             }
             if (rowErrors.isEmpty()) {
-                result.setSuccessCount(result.getSuccessCount() + 1);
+                outcome.validRows.add(new RowData(r + 1, values));
             } else {
-                result.getErrors().addAll(rowErrors);
+                outcome.errors.addAll(rowErrors);
+            }
+        }
+        return outcome;
+    }
+
+    /** 非法分数归 1002，其余格式错误归 400。 */
+    private int formatCode(String entity, String field) {
+        if ("students".equals(entity) && "total_score".equals(field)) {
+            return ErrorCode.ILLEGAL_SCORE;
+        }
+        return ErrorCode.BAD_REQUEST;
+    }
+
+    // ------------------------------------------------------------------
+    // 五类业务校验（R-I01~R-I05）
+    // ------------------------------------------------------------------
+
+    private void businessValidate(String entity, List<RowData> rows, List<RowErrorDTO> errors) {
+        switch (entity) {
+            case "schools-high" -> validateHighSchools(rows, errors);
+            case "schools-junior" -> validateJuniorSchools(rows, errors);
+            case "students" -> validateStudents(rows, errors);
+            case "plans" -> validatePlans(rows, errors);
+            case "qualifications" -> validateQualifications(rows, errors);
+            case "choices" -> validateChoices(rows, errors);
+            default -> {
             }
         }
     }
 
+    /** 高中：编号文件内/库内重复；grade_type 与统招批次一致性（R-C03）。 */
+    private void validateHighSchools(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> seen = new HashSet<>();
+        for (RowData row : rows) {
+            String id = row.text("school_id");
+            if (!seen.add(id)) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "school_id",
+                        "文件内学校编号重复：" + id));
+            } else if (highSchoolMapper.selectById(id) != null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "school_id",
+                        "学校编号已存在：" + id));
+            }
+            Integer grade = row.intValue("grade_type");
+            Integer recruit = row.intValue("recruit_batch");
+            if (grade != null && recruit != null) {
+                if (grade == 1 && recruit != 3) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "recruit_batch",
+                            "示范性高中的统招批次应为 3（R-C03）"));
+                } else if (grade == 2 && recruit != 4) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "recruit_batch",
+                            "非示范性高中的统招批次应为 4（R-C03）"));
+                }
+            }
+        }
+    }
+
+    /** 初中：编号文件内/库内重复。 */
+    private void validateJuniorSchools(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> seen = new HashSet<>();
+        for (RowData row : rows) {
+            String id = row.text("school_id");
+            if (!seen.add(id)) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "school_id",
+                        "文件内学校编号重复：" + id));
+            } else if (juniorSchoolMapper.selectById(id) != null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "school_id",
+                        "学校编号已存在：" + id));
+            }
+        }
+    }
+
+    /** 考生：重复考生 1001、重复同分序号 1005、初中不存在。 */
+    private void validateStudents(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> seenIds = new HashSet<>();
+        Map<String, Integer> tieSeen = new HashMap<>();
+        for (RowData row : rows) {
+            String rawId = row.text("student_id");
+            Long studentId = row.longValue("student_id");
+            if (!seenIds.add(rawId)) {
+                errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_STUDENT, row.row(), "student_id",
+                        "文件内考生编号重复：" + rawId));
+            } else if (studentId != null && studentMapper.selectById(studentId) != null) {
+                errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_STUDENT, row.row(), "student_id",
+                        "考生编号已存在：" + rawId));
+            }
+
+            String rawJunior = row.text("junior_id");
+            if (!rawJunior.isEmpty() && juniorSchoolMapper.selectById(rawJunior) == null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "junior_id",
+                        "初中不存在：" + rawJunior));
+            }
+
+            Integer score = row.intValue("total_score");
+            Integer tieRank = row.intValue("tie_rank");
+            if (score == null || tieRank == null) {
+                continue;
+            }
+            String key = score + "#" + tieRank;
+            Integer firstRow = tieSeen.putIfAbsent(key, row.row());
+            if (firstRow != null) {
+                errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_TIE_RANK, row.row(), "tie_rank",
+                        "与第 " + firstRow + " 行同分且同分序号相同（" + score + " 分 / 序号 " + tieRank + "）"));
+                continue;
+            }
+            Long exists = studentMapper.selectCount(new LambdaQueryWrapper<Student>()
+                    .eq(Student::getTotalScore, score)
+                    .eq(Student::getTieRank, tieRank));
+            if (exists != null && exists > 0) {
+                errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_TIE_RANK, row.row(), "tie_rank",
+                        "库中已存在同分且同分序号相同的考生（" + score + " 分 / 序号 " + tieRank + "）"));
+            }
+        }
+    }
+
+    /** 招生计划：无效计划 1004、批次与类别一致性、同类计划重复。 */
+    private void validatePlans(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> seen = new HashSet<>();
+        for (RowData row : rows) {
+            String highId = row.text("high_school_id");
+            Integer batch = row.intValue("batch");
+            Integer category = row.intValue("category");
+            HighSchool high = highSchoolMapper.selectById(highId);
+            if (high == null) {
+                errors.add(new RowErrorDTO(ErrorCode.INVALID_PLAN, row.row(), "high_school_id",
+                        "高中不存在：" + highId));
+                continue;
+            }
+            if (batch != null) {
+                String mismatch = batchMismatch(high, batch);
+                if (mismatch != null) {
+                    errors.add(new RowErrorDTO(ErrorCode.INVALID_PLAN, row.row(), "batch", mismatch));
+                }
+            }
+            if (batch != null && category != null) {
+                int expectedCategory = batch <= 2 ? batch : 3;
+                if (category != expectedCategory) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "category",
+                            "批次与计划类别不匹配：第 " + batch + " 批应为类别 " + expectedCategory));
+                }
+                String key = highId + "#" + batch + "#" + category;
+                if (!seen.add(key)) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "high_school_id",
+                            "文件内同一高中同批次同类别计划重复"));
+                } else {
+                    Long exists = admissionPlanMapper.selectCount(new LambdaQueryWrapper<AdmissionPlan>()
+                            .eq(AdmissionPlan::getHighSchoolId, highId)
+                            .eq(AdmissionPlan::getBatch, batch)
+                            .eq(AdmissionPlan::getCategory, category));
+                    if (exists != null && exists > 0) {
+                        errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "high_school_id",
+                                "库中已存在该高中同批次同类别计划"));
+                    }
+                }
+            }
+        }
+    }
+
+    /** 自主招生资格：考生/高中存在性 + 考核排名校内唯一（R-F03）。 */
+    private void validateQualifications(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> rankSeen = new HashSet<>();
+        Set<String> pairSeen = new HashSet<>();
+        for (RowData row : rows) {
+            Long studentId = row.longValue("student_id");
+            String highId = row.text("high_school_id");
+            if (studentId == null || studentMapper.selectById(studentId) == null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "student_id",
+                        "考生不存在：" + row.text("student_id")));
+            }
+            if (highSchoolMapper.selectById(highId) == null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "high_school_id",
+                        "高中不存在：" + highId));
+            }
+            Integer examRank = row.intValue("exam_rank");
+            if (examRank == null) {
+                continue;
+            }
+            String rankKey = highId + "#" + examRank;
+            if (!rankSeen.add(rankKey)) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "exam_rank",
+                        "文件内该高中考核排名重复：" + examRank + "（R-F03）"));
+            } else {
+                Long exists = admissionQualificationMapper.selectCount(
+                        new LambdaQueryWrapper<AdmissionQualification>()
+                                .eq(AdmissionQualification::getHighSchoolId, highId)
+                                .eq(AdmissionQualification::getExamRank, examRank));
+                if (exists != null && exists > 0) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "exam_rank",
+                            "库中该高中考核排名已存在：" + examRank + "（R-F03）"));
+                }
+            }
+            String pairKey = highId + "#" + studentId;
+            if (!pairSeen.add(pairKey)) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "student_id",
+                        "文件内同一考生在同一高中重复出现"));
+            }
+        }
+    }
+
+    /** 志愿：重复志愿 1003、无效计划/批次不符 1004、志愿序号超上限（R-D01/R-D03）。 */
+    private void validateChoices(List<RowData> rows, List<RowErrorDTO> errors) {
+        Set<String> orderSeen = new HashSet<>();
+        Set<String> schoolSeen = new HashSet<>();
+        for (RowData row : rows) {
+            Long studentId = row.longValue("student_id");
+            if (studentId == null || studentMapper.selectById(studentId) == null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "student_id",
+                        "考生不存在：" + row.text("student_id")));
+            }
+            Integer batch = row.intValue("batch");
+            Integer order = row.intValue("choice_order");
+            String targetId = row.text("target_school_id");
+
+            HighSchool high = highSchoolMapper.selectById(targetId);
+            if (high == null) {
+                errors.add(new RowErrorDTO(ErrorCode.INVALID_PLAN, row.row(), "target_school_id",
+                        "目标高中不存在：" + targetId));
+                continue;
+            }
+            if (batch != null) {
+                String mismatch = batchMismatch(high, batch);
+                if (mismatch != null) {
+                    errors.add(new RowErrorDTO(ErrorCode.INVALID_PLAN, row.row(), "batch", mismatch));
+                }
+                Integer limit = CHOICE_LIMIT.get(batch);
+                if (order != null && limit != null && order > limit) {
+                    errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "choice_order",
+                            "第 " + batch + " 批志愿序号上限为 " + limit + "（R-D01）"));
+                }
+            }
+            if (studentId == null || batch == null) {
+                continue;
+            }
+            if (order != null) {
+                String key = studentId + "#" + batch + "#" + order;
+                if (!orderSeen.add(key)) {
+                    errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_CHOICE, row.row(), "choice_order",
+                            "文件内同一考生同批次志愿序号重复：" + order));
+                } else {
+                    Long exists = applicationMapper.selectCount(new LambdaQueryWrapper<Application>()
+                            .eq(Application::getStudentId, studentId)
+                            .eq(Application::getBatch, batch)
+                            .eq(Application::getChoiceOrder, order));
+                    if (exists != null && exists > 0) {
+                        errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_CHOICE, row.row(), "choice_order",
+                                "库中同一考生同批次志愿序号已存在：" + order));
+                    }
+                }
+            }
+            String schoolKey = studentId + "#" + batch + "#" + targetId;
+            if (!schoolSeen.add(schoolKey)) {
+                errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_CHOICE, row.row(), "target_school_id",
+                        "文件内同一考生同批次重复填报同一高中（R-D03）"));
+            } else {
+                Long exists = applicationMapper.selectCount(new LambdaQueryWrapper<Application>()
+                        .eq(Application::getStudentId, studentId)
+                        .eq(Application::getBatch, batch)
+                        .eq(Application::getTargetSchoolId, targetId));
+                if (exists != null && exists > 0) {
+                    errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_CHOICE, row.row(), "target_school_id",
+                            "库中同一考生同批次已填报该高中（R-D03）"));
+                }
+            }
+        }
+    }
+
+    /** 批次与高中统招接收批次是否匹配；不匹配返回原因，匹配返回 null。 */
+    private String batchMismatch(HighSchool high, int batch) {
+        int recruit = high.getRecruitBatch() == null ? 0 : high.getRecruitBatch();
+        if (batch == 1 || batch == 2) {
+            return recruit == 3 ? null : "该高中不接收第 " + batch + " 批（仅第三批高中可设）";
+        }
+        if (batch == 3 && recruit != 3) {
+            return "批次与高中统招接收批次不符：该高中为第 " + recruit + " 批";
+        }
+        if (batch == 4 && recruit != 4) {
+            return "批次与高中统招接收批次不符：该高中为第 " + recruit + " 批";
+        }
+        return null;
+    }
+
     /** 招生计划可选的 quota 工作表：表头 junior_id, allocated_quota。 */
-    private void validateQuotaSheet(Workbook workbook, DataFormatter formatter, ImportResultDTO result) {
+    private void validateQuotaSheet(Workbook workbook, DataFormatter formatter, List<RowErrorDTO> errors) {
         Sheet quota = workbook.getSheet("quota");
         if (quota == null) {
             return;
         }
-        if (!validateHeader(quota, List.of("junior_id", "allocated_quota"), formatter, result)) {
+        if (!validateHeader(quota, List.of("junior_id", "allocated_quota"), formatter, errors)) {
             return;
         }
-        validateRows(quota, QUOTA_SCHEMA, formatter, result);
+        ParseOutcome outcome = validateRows(quota, QUOTA_SCHEMA, formatter, "plans",
+                List.of("junior_id", "allocated_quota"));
+        errors.addAll(outcome.errors);
+        Set<String> seen = new HashSet<>();
+        for (RowData row : outcome.validRows) {
+            String juniorId = row.text("junior_id");
+            if (!seen.add(juniorId)) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "junior_id",
+                        "文件内名额分配初中重复：" + juniorId));
+            } else if (juniorSchoolMapper.selectById(juniorId) == null) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "junior_id",
+                        "初中不存在：" + juniorId));
+            }
+        }
     }
 
     private boolean isEmptyRow(Row row, int width, DataFormatter formatter) {
@@ -222,6 +574,43 @@ public class ExcelImportService {
             return "需大于等于 " + def.min().toPlainString();
         }
         return "需小于等于 " + def.max().toPlainString();
+    }
+
+    /** 一行通过格式校验的原始文本，键为表头名。 */
+    private record RowData(int row, Map<String, String> values) {
+
+        String text(String header) {
+            return values.getOrDefault(header, "");
+        }
+
+        Integer intValue(String header) {
+            String raw = text(header);
+            if (raw.isEmpty()) {
+                return null;
+            }
+            try {
+                return new BigDecimal(raw).intValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                return null;
+            }
+        }
+
+        Long longValue(String header) {
+            String raw = text(header);
+            if (raw.isEmpty()) {
+                return null;
+            }
+            try {
+                return new BigDecimal(raw).longValueExact();
+            } catch (ArithmeticException | NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
+    private static final class ParseOutcome {
+        private final List<RowData> validRows = new ArrayList<>();
+        private final List<RowErrorDTO> errors = new ArrayList<>();
     }
 
     private enum Kind { TEXT, INT, DECIMAL }
