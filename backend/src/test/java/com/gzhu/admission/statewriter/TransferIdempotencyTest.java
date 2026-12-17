@@ -3,12 +3,14 @@ package com.gzhu.admission.statewriter;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.gzhu.admission.entity.AdmissionPlan;
 import com.gzhu.admission.entity.HighSchool;
+import com.gzhu.admission.entity.JuniorSchool;
 import com.gzhu.admission.entity.RunPlanBalance;
 import com.gzhu.admission.entity.SimulationRun;
 import com.gzhu.admission.entity.TransferDetail;
 import com.gzhu.admission.entity.TransferLog;
 import com.gzhu.admission.mapper.AdmissionPlanMapper;
 import com.gzhu.admission.mapper.HighSchoolMapper;
+import com.gzhu.admission.mapper.JuniorSchoolMapper;
 import com.gzhu.admission.mapper.RunPlanBalanceMapper;
 import com.gzhu.admission.mapper.SimulationRunMapper;
 import com.gzhu.admission.mapper.TransferDetailMapper;
@@ -56,6 +58,7 @@ class TransferIdempotencyTest {
 
     @Autowired private SimulationRunMapper runMapper;
     @Autowired private HighSchoolMapper highSchoolMapper;
+    @Autowired private JuniorSchoolMapper juniorSchoolMapper;
     @Autowired private AdmissionPlanMapper planMapper;
     @Autowired private RunPlanBalanceMapper balanceMapper;
     @Autowired private TransferLogMapper transferLogMapper;
@@ -81,7 +84,18 @@ class TransferIdempotencyTest {
         planMapper.delete(new LambdaQueryWrapper<AdmissionPlan>()
                 .in(AdmissionPlan::getPlanId, List.of(FROM_PLAN_BATCH1, FROM_PLAN_BATCH2, TO_PLAN)));
         highSchoolMapper.deleteById(HS_ID);
+        juniorSchoolMapper.delete(new LambdaQueryWrapper<JuniorSchool>()
+                .in(JuniorSchool::getSchoolId, List.of(J1, J2)));
         runMapper.deleteById(RUN_ID);
+
+        // junior_school：run_plan_balance.junior_id 有外键 fk_balance_junior 指向它，须先建
+        for (String jid : List.of(J1, J2)) {
+            JuniorSchool js = new JuniorSchool();
+            js.setSchoolId(jid);
+            js.setName("幂等测试初中-" + jid);
+            js.setYear(2026);
+            juniorSchoolMapper.insert(js);
+        }
 
         HighSchool hs = new HighSchool();
         hs.setSchoolId(HS_ID);
