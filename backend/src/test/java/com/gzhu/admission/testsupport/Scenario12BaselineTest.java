@@ -37,9 +37,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("12 必测场景基线对照（E 推演封版 pre-test-v1）")
 class Scenario12BaselineTest {
 
-    /** 被测引擎：B 的适配器就绪后改这一处 */
+    /**
+     * 被测引擎：B 的引擎已接入（{@link RealEngineAdapter}），12 场景跑的是真实引擎。
+     * 若需回归测试基建本身，可临时换回 {@code new FakeEngine(scene.params().g1(), scene.params().delta())}。
+     */
     private static EngineUnderTest engine(EPretestLoader.Scene scene) {
-        return new FakeEngine(scene.params().g1(), scene.params().delta());
+        return new RealEngineAdapter();
     }
 
     private static Path datasetDir() {
