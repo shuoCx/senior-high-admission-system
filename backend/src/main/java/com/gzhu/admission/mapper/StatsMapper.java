@@ -1,6 +1,7 @@
 package com.gzhu.admission.mapper;
 
 import com.gzhu.admission.dto.AdmissionEntryDTO;
+import com.gzhu.admission.dto.AdmissionExportRowDTO;
 import com.gzhu.admission.dto.AdmissionInfoDTO;
 import com.gzhu.admission.dto.BatchStatDTO;
 import com.gzhu.admission.dto.CategoryStatDTO;
@@ -9,6 +10,7 @@ import com.gzhu.admission.dto.JuniorQuotaDTO;
 import com.gzhu.admission.dto.JuniorStudentDTO;
 import com.gzhu.admission.dto.PlanBalanceDTO;
 import com.gzhu.admission.dto.PlanStatDTO;
+import com.gzhu.admission.dto.ReasonExportRowDTO;
 import com.gzhu.admission.dto.SchoolStatDTO;
 import com.gzhu.admission.dto.ScoreRangeDTO;
 import com.gzhu.admission.dto.StudentResultDTO;
@@ -89,18 +91,27 @@ public interface StatsMapper {
             + "ORDER BY r.admit_seq DESC LIMIT 1")
     PlanStatDTO selectLastAdmitted(@Param("runId") Long runId, @Param("planId") Long planId);
 
-    /** 各计划余额与完成率。 */
+    /**
+     * 各计划余额与完成率。
+     *
+     * <p>二批名额分配按「高中×初中」拆行（R-G03）：junior_id 非空的行是该初中的专用名额，
+     * 其余批次 junior_id 为空，表示整张计划一行。</p>
+     */
     @Select("SELECT p.plan_id, h.name AS school_name, p.batch, p.category, "
+            + "b.junior_id AS junior_id, j.name AS junior_name, "
             + "COALESCE(b.initial_quota, p.initial_quota) AS initial_quota, "
             + "COALESCE(b.transferred_in, 0) AS transferred_in, "
             + "COALESCE(b.remaining, 0) AS remaining, "
             + "(SELECT COUNT(*) FROM admission_result r "
-            + " WHERE r.run_id = #{runId} AND r.plan_id = p.plan_id) AS admitted_count "
+            + " JOIN student s ON s.student_id = r.student_id "
+            + " WHERE r.run_id = #{runId} AND r.plan_id = p.plan_id "
+            + " AND (b.junior_id IS NULL OR s.junior_id = b.junior_id)) AS admitted_count "
             + "FROM admission_plan p "
             + "JOIN high_school h ON h.school_id = p.high_school_id "
             + "LEFT JOIN run_plan_balance b ON b.run_id = #{runId} "
-            + " AND b.plan_id = p.plan_id AND b.junior_id IS NULL "
-            + "ORDER BY p.plan_id")
+            + " AND b.plan_id = p.plan_id "
+            + "LEFT JOIN junior_school j ON j.school_id = b.junior_id "
+            + "ORDER BY p.plan_id, b.junior_id")
     List<PlanBalanceDTO> selectPlanBalances(@Param("runId") Long runId);
 
     // ------------------------------------------------------------------
@@ -294,4 +305,42 @@ public interface StatsMapper {
             + "WHERE t.run_id = #{runId} "
             + "ORDER BY d.transfer_id, d.id")
     List<TransferDetailDTO> selectTransferDetails(@Param("runId") Long runId);
+
+    // ------------------------------------------------------------------
+    // 导出（P1-6）：全量录取名单 / 未录取原因 / 计划清单
+    // ------------------------------------------------------------------
+
+    /** 本次运行的全部录取记录（按批次、计划、录取顺序）。 */
+    @Select("SELECT r.student_id, s.name AS student_name, j.name AS junior_name, "
+            + "s.total_score AS score, s.tie_rank, p.batch, p.category, "
+            + "h.name AS school_name, r.plan_id, r.choice_order, r.admit_seq "
+            + "FROM admission_result r "
+            + "JOIN student s ON s.student_id = r.student_id "
+            + "LEFT JOIN junior_school j ON j.school_id = s.junior_id "
+            + "JOIN admission_plan p ON p.plan_id = r.plan_id "
+            + "JOIN high_school h ON h.school_id = p.high_school_id "
+            + "WHERE r.run_id = #{runId} "
+            + "ORDER BY p.batch, p.plan_id, r.admit_seq")
+    List<AdmissionExportRowDTO> selectAllAdmissions(@Param("runId") Long runId);
+
+    /** 未录取考生及其最后一次跳过的原因（只读日志，不推算）。 */
+    @Select("SELECT s.student_id, s.name AS student_name, j.name AS junior_name, "
+            + "s.total_score AS score, l.reason "
+            + "FROM admission_log l "
+            + "JOIN student s ON s.student_id = l.student_id "
+            + "LEFT JOIN junior_school j ON j.school_id = s.junior_id "
+            + "WHERE l.run_id = #{runId} AND l.action = 2 "
+            + " AND l.seq = (SELECT MAX(l2.seq) FROM admission_log l2 "
+            + "              WHERE l2.run_id = l.run_id AND l2.student_id = l.student_id AND l2.action = 2) "
+            + " AND NOT EXISTS (SELECT 1 FROM admission_result r "
+            + "                 WHERE r.run_id = #{runId} AND r.student_id = l.student_id) "
+            + "ORDER BY s.student_id")
+    List<ReasonExportRowDTO> selectUnadmittedReasons(@Param("runId") Long runId);
+
+    /** 全部计划的基础信息（导出计划级五字段时遍历）。 */
+    @Select("SELECT p.plan_id, h.name AS school_name, p.batch, p.category "
+            + "FROM admission_plan p "
+            + "JOIN high_school h ON h.school_id = p.high_school_id "
+            + "ORDER BY p.batch, p.plan_id")
+    List<PlanStatDTO> selectAllPlans();
 }

@@ -13,10 +13,20 @@ backend/src/test/java/com/gzhu/admission/testsupport/
 ├── SystemInvariants.java       五条系统不变量 + 轮次顺序的可复用断言
 ├── EngineUnderTest.java        被测引擎契约（B 的适配点）
 ├── TestRun.java                一次运行的组装 + L3/L4 便捷断言
-├── FakeEngine.java            自测用引擎替身（证明测试基建能跑通，不是 B 的实现）
+├── FakeEngine.java             参考实现的引擎替身（与 E 的核算器同结构，用于自测与对答案）
+├── EPretestLoader.java         E 的 12 场景输入 + 预期 CSV 加载器
+├── SlipCaseLoader.java         H 的滑档案例数据集加载器
 ├── InMemoryStateWriterTest.java  替身自身的契约自测（9 项）
-└── SystemInvariantsTest.java     不变量正向全流程 + 反向抓错（10 项）
+├── SystemInvariantsTest.java     不变量正向全流程 + 反向抓错（10 项）
+├── Scenario12BaselineTest.java   12 场景 × E 的预期逐条对答案（14 项）
+├── SlipCaseCrossValidationTest.java  H 数据集端到端校验（9 项）
+├── SceneComparator.java          逐考生对照器：固定三列 diff，不一致标红（W15 #40）
+├── SceneCsvWriter.java           引擎实际结果导出为 E 同格式 CSV（W15 #40）
+├── ScenarioCompareCli.java       流水线 CLI：读场景 → 跑引擎 → 逐考生 diff 报告（W15 #40）
+└── SceneComparatorTest.java      流水线自测（7 项）
 docs/test/scenario-design.md      12 个必测场景 → 断言清单（与 E 对齐用）
+docs/dataset/ + docs/expected-results/   E 的输入与预期（来自 E 的 PR #43，tag pre-test-v1）
+docs/test/slip-cases/              H 的滑档案例数据与预期
 ```
 
 设计原则：**不依赖 MySQL、不启动 Spring 容器**。引擎是纯内存算法层（只经 StateWriter 写状态），
@@ -29,16 +39,39 @@ cd backend
 # 只跑测试基建（不需要数据库）
 mvn -B test -Dtest="InMemoryStateWriterTest,SystemInvariantsTest"
 
-# 跑全部测试（后续接入 12 场景后）
+# 全部测试
 mvn -B test
 ```
 
-当前预期结果：
+当前预期结果（49 项，全绿）：
 
 ```
-Tests run: 9,  Failures: 0  -- InMemoryStateWriterTest
-Tests run: 10, Failures: 0  -- SystemInvariantsTest
+Tests run:  9, Failures: 0  InMemoryStateWriterTest          # 替身契约自测
+Tests run: 10, Failures: 0  SystemInvariantsTest             # 不变量正向 + 反向抓错
+Tests run: 14, Failures: 0  Scenario12BaselineTest           # 12 场景 × E 的预期
+Tests run:  9, Failures: 0  SlipCaseCrossValidationTest      # H 的数据集
+Tests run:  7, Failures: 0  SceneComparatorTest              # W15 自动对照流水线
 ```
+
+### 2.1 E 的 12 场景数据从哪来
+
+`Scenario12BaselineTest` 优先读 `../docs/dataset`（E 的 #43 已合并，现在可直接读）。
+如需用 `pre-test-v1` 封版快照复现，本地这样准备：
+
+```bash
+# 在仓库根目录执行
+git fetch origin feature/pretest-e
+git worktree add --detach ../.pretest-e pre-test-v1   # 或 origin/feature/pretest-e
+```
+
+测试会自动回退到 `../../.pretest-e/docs/dataset`；也可以用环境变量显式指定：
+
+```powershell
+$env:PRETEST_DATA_DIR = "D:\...\senior-high-admission-system\.pretest-e\docs\dataset"
+```
+
+找不到数据时，`Scenario12BaselineTest` 用 JUnit assumption **跳过**（不是失败），
+不会因为别人的目录没就位而误报。
 
 ## 三、五条系统不变量的口径
 
@@ -75,8 +108,14 @@ public final class RealEngineAdapter implements EngineUnderTest {
 }
 ```
 
-接入后，把 `SystemInvariantsTest#runMixed()` 里的 `FakeEngine` 换成适配器、再填
-`Scenario12BaselineTest` 的 12 组数据即可。**测试代码一行不用改。**
+接入后，把 `SystemInvariantsTest#runMixed()` 与 `Scenario12BaselineTest#engine(...)`
+里的 `FakeEngine` 换成适配器即可。**测试代码一行不用改。**
+自动对照流水线（见第七节）会按全限定类名
+`com.gzhu.admission.testsupport.RealEngineAdapter`（无参构造、实现 `EngineUnderTest`）
+自动发现它；没有这个类就进入降级模式，不会假装有引擎结果。
+
+对照口径：E 的推演已封版（`pre-test-v1`），12 场景的预期结果就是验收规格书；
+若 B 的引擎与预期不一致，按规划书「以 E 的封版推演为准」，差异写入对照报告并回给 B，而不是改预期。
 
 ## 五、与 C 的落库结果对接（跨过「内存替身」这一层）
 
@@ -97,9 +136,54 @@ F 侧不猜字段，以 `docs/database/database-design.md` 为准。
 ## 六、12 个必测场景
 
 见 [`docs/test/scenario-design.md`](../test/scenario-design.md)（与 E 的小数据集、人工推演一一对应）。
-`Scenario12BaselineTest` 是骨架：12 个场景已占位并标注规则号，**等 E 的推演封版后填数据即可启用**。
 
-## 七、预期/实际对照报告模板
+- 输入：`docs/dataset/scenes/sc-01.json ~ sc-12.json`
+- 预期：`docs/expected-results/scene-01.csv ~ scene-12.csv`
+- 执行：`Scenario12BaselineTest` 逐场景比对「逐轮日志（批次/梯度/志愿轮次/计划/动作/当时余额/原因）
+  + 计划余额 + 结转条数与金额」，并先校验五条系统不变量。
+
+当前 12 个场景全部与 E 的预期一致（`FakeEngine` 为被测对象；B 的引擎接入后换成适配器重跑）。
+
+## 七、自动对照流水线（W15 #40）
+
+**一键跑**（在仓库根目录）：
+
+```powershell
+# 默认 auto：有 RealEngineAdapter 就用 B 的引擎；没有则输出「引擎未接入」的降级报告（退出码 2）
+scripts\run-compare.bat
+
+# 用 F 的 FakeEngine 自检流水线本身（退出码 0；注意这不是 B 的引擎验收）
+scripts\run-compare.bat -Engine reference
+
+# 指定输出目录 / 数据集目录
+scripts\run-compare.ps1 -Engine auto -OutDir D:\tmp\compare -DataDir D:\...\docs\dataset
+```
+
+Linux / macOS：`scripts/run-compare.sh [auto|reference]`。
+
+流程（`ScenarioCompareCli`）：
+
+1. 读 12 场景输入 `docs/dataset/scenes/sc-*.json`；
+2. 调引擎（`--engine auto` 反射加载 `RealEngineAdapter`，`reference` 用 `FakeEngine`）；
+3. 把引擎实际输出写成与 E 同格式的 CSV：`<out>/actual/scene-01.csv ~ scene-12.csv`
+   （`SceneCsvWriter`：投档 / 计划结算 / 结转 / 汇总四类行）；
+4. `SceneComparator` 按**逐考生去向**比对预期 CSV 与实际结果，
+   输出 `<out>/compare-report.md`。
+
+**报告口径**：固定三列 `考生号 | 预期去向 | 实际去向`，不一致行标红（HTML span）并带 ❌，
+文末汇总不一致数；去向写作 `批X·计划P·志愿V` 或 `未录取`（缺引擎时 `引擎未接入`）。
+
+**退出码**：`0` 全部一致；`1` 存在不一致；`2` 数据缺失或引擎未接入（阻塞，不是口径失败）。
+
+**为什么没有 `src/test/resources/scenes/scene-*.csv` 副本**：E 的预期 CSV 已合并到
+`docs/expected-results/`，直接读它就是唯一权威来源；再拷一份模板会出现两份预期、
+改一处忘另一处的漂移风险。`SceneComparatorTest` 的「修改预期后应报出不一致」用例
+即验证比较器只依赖这份权威 CSV。
+
+**当前状态**：`--engine reference` 12 场景 0 处不一致（流水线自检通过）；
+`--engine auto` 因 main 上还没有 `RealEngineAdapter`，进入降级模式，等 B 提供引擎后自动转为正式对照。
+
+## 八、预期/实际对照报告模板
 
 收尾交付物（责任卡 F「预期/实际对照报告」）建议结构：
 

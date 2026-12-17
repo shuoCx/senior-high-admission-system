@@ -1,0 +1,220 @@
+# 使用与部署说明
+
+> 主笔：G｜业务接口 ＋ 数据工程
+> 适用版本：`main`（W15 阶段，引擎尚未接入）
+> 读者：组内同学、验收老师、需要在本机复现的任何人
+
+---
+
+## 一、环境要求
+
+| 工具 | 版本 | 检查命令 |
+|---|---|---|
+| JDK | 17 及以上 | `java -version` |
+| Maven | 3.8 及以上 | `mvn -v` |
+| Node.js | 18 及以上（含 npm） | `node -v`、`npm -v` |
+| MySQL | 8.0 及以上 | `mysql --version` |
+
+端口占用：后端 `8080`、前端 `5173`、MySQL `3306`。
+
+---
+
+## 二、首次部署（三步）
+
+### 第 1 步：准备数据库口令
+
+数据库口令**不写入仓库**。在本机新建：
+
+```
+backend/src/main/resources/application-local.yml
+```
+
+内容（把 `你的密码` 换成自己的 MySQL root 口令）：
+
+```yaml
+spring:
+  datasource:
+    password: "你的密码"
+```
+
+该文件已被 `.gitignore` 忽略。`application-dev.yml` 中账号为 `root`、库为 `admission_db`。
+
+### 第 2 步：一条命令启动
+
+在仓库根目录执行（PowerShell）：
+
+```powershell
+$env:MYSQL_PWD = "你的密码"
+.\start.ps1
+```
+
+如果不设 `MYSQL_PWD`，脚本会用隐藏输入提示你输入口令（不会回显、不落盘）。
+
+脚本依次完成：
+
+1. 检查 `java / mvn / node / npm / mysql` 是否存在；
+2. 按 `sql/01-schema.sql` → `sql/02-init-data.sql` → `sql/03-sample-data.sql` 建库、建表、导入数据；
+3. 新窗口启动后端 `mvn -f backend/pom.xml spring-boot:run`；
+4. 首次运行自动 `npm --prefix frontend install`，然后启动前端 `npm run dev`。
+
+脚本可重复执行：`01` 使用 `IF NOT EXISTS`，`03` 会先清空静态数据再写入。
+
+### 第 3 步：确认启动成功
+
+| 检查点 | 地址 / 方法 | 期望结果 |
+|---|---|---|
+| 后端健康检查 | <http://localhost:8080/api/health> | `{"code":0,...,"data":{"status":"UP"...}}` |
+| 数据源是否生效 | 后端启动日志 | 出现 `HikariPool-1 - Start completed` |
+| 前端 | <http://localhost:5173> | 首页可打开 |
+
+---
+
+## 三、手动启动（不使用脚本）
+
+```powershell
+# 建库 + 字典 + 样例数据
+mysql --default-character-set=utf8mb4 -u root -p -e "source sql/01-schema.sql"
+mysql --default-character-set=utf8mb4 -u root -p -e "source sql/02-init-data.sql"
+mysql --default-character-set=utf8mb4 -u root -p -e "source sql/03-sample-data.sql"
+
+# 后端
+mvn -f backend/pom.xml spring-boot:run
+
+# 前端（另开一个终端）
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+---
+
+## 四、样例数据口径
+
+`sql/03-sample-data.sql` 由数据生成器按 `generator-small.yml` 生成：
+
+| 项 | 值 |
+|---|---|
+| 随机种子 | `20261119`（固定，可复现） |
+| 参数 | L=492、G1=712、Δ=40 |
+| 规模 | 2 所初中、4 所高中（2 所第三批 + 2 所第四批）、20 名考生 |
+| 计划 | 每校总计划 400 → 自招 40 / 名额分配 200 / 统招 160（R-C01） |
+| 志愿 | 按批次上限 1/3/6/6 生成 |
+
+---
+
+## 五、数据生成器
+
+代码：`backend/src/main/java/com/gzhu/admission/generator/DataGenerator.java`
+配置：`backend/src/main/resources/generator/generator-small.yml`、`generator-large.yml`
+
+### 5.1 生成小数据（覆盖 sql/03）
+
+```powershell
+mvn -f backend/pom.xml -q compile exec:java `
+  "-Dexec.mainClass=com.gzhu.admission.generator.DataGenerator" `
+  "-Dexec.args=--profile small"
+```
+
+### 5.2 生成 15 万规模数据（P3-1）
+
+```powershell
+mvn -f backend/pom.xml -q compile exec:java `
+  "-Dexec.mainClass=com.gzhu.admission.generator.DataGenerator" `
+  "-Dexec.args=--profile large"
+```
+
+实测（本机）：耗时约 33 秒，输出 `sql/03-sample-data-large.sql` 约 54 MB，
+含 150000 名考生、1305301 行志愿、500 所初中、150 所高中。
+该文件体积较大，已在 `.gitignore` 中排除，不进仓库；需要时按上面命令重新生成。
+
+### 5.3 可复现性验证
+
+同一 seed 连续生成两次，比较 MD5：
+
+```powershell
+certutil -hashfile sql/03-sample-data-large.sql MD5
+```
+
+实测两次 MD5 均为 `15f37a3162e3ab3c608596efb5aea066`，逐字节一致（R-I07）。
+
+参数可用 `--seed`、`--out` 覆盖配置文件，例如：
+
+```powershell
+"-Dexec.args=--profile large --seed 20261119 --out sql/03-sample-data-large.sql"
+```
+
+---
+
+## 六、接口自检（可选）
+
+以下命令假设后端已在 8080 运行、库中已有样例数据。
+
+```powershell
+# 健康检查
+curl.exe http://localhost:8080/api/health
+
+# 六类数据分页
+curl.exe "http://localhost:8080/api/data/students?page=1&size=10"
+curl.exe "http://localhost:8080/api/data/schools-high?page=1&size=10"
+
+# Excel 导入（multipart）
+curl.exe -F "file=@docs/templates/考生.xlsx" http://localhost:8080/api/data/students/import
+
+# 运行列表 / 详情（引擎接入后才有数据）
+curl.exe "http://localhost:8080/api/runs?page=1&size=10"
+
+# 统计与结果查询（需要有已完成 run）
+curl.exe "http://localhost:8080/api/runs/1/stats/summary"
+curl.exe "http://localhost:8080/api/runs/1/stats/plans/1"
+curl.exe "http://localhost:8080/api/runs/1/plans"
+curl.exe "http://localhost:8080/api/runs/1/students/1"
+
+# 导出（results 默认 / stats / reasons）
+curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=results"
+curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=stats"
+curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=reasons"
+```
+
+导入接口返回统一结构 `{code,message,data}`，`data` 内含 `successCount / errorCount / errors[]`，
+每条错误带 `code / row / field / message`。五类业务异常码：1001 重复考生、1002 非法分数、
+1003 重复志愿、1004 无效计划、1005 重复同分序号。
+
+---
+
+## 七、已知限制
+
+| # | 限制 | 影响 | 计划 |
+|---|---|---|---|
+| 1 | 投档引擎（B）尚未接入，`engine/` 目前只有骨架类 | 「模拟运行」无真实结果，`/api/runs` 为空，统计与原因查询只能用构造数据自测 | 引擎合并后做一次完整投档 |
+| 2 | Excel 导入目前**只校验不落库** | 导入模板可校验、可定位错误，但不会写入数据库 | 待导入落库切片 |
+| 3 | 统计、导出依赖已完成的 run | 没有 run 时接口返回 404 或空表 | 由第 1 项解锁 |
+| 4 | 15 万数据只验证了生成与可复现，未在此规模跑完整投档 | W17 大规模演示尚不能闭环 | 引擎接入后执行 |
+| 5 | 前端四个页面仍用 mock 数据 | 与真实接口的联调未完成（D 负责） | W15 联通节点 |
+| 6 | 一键脚本只在本机验证过 | 「他人电脑复现」尚缺证据 | P3-3 |
+
+---
+
+## 八、常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 启动报 `Failed to configure a DataSource` | 口令为空或库不存在 | 检查 `application-local.yml`，先执行 `sql/01-schema.sql` |
+| 启动日志没有 `HikariPool` | 未激活 `local` 配置 | 确认 `application.yml` 的 `profiles.active` 为 `dev,local` |
+| `mysql` 不是内部或外部命令 | MySQL 客户端未加入 PATH | 把 `C:\Program Files\MySQL\MySQL Server 8.0\bin` 加入 PATH |
+| 端口被占用 | 8080 / 5173 已有进程 | 关闭旧进程，或改 `application.yml` / `vite.config.js` 端口 |
+| 中文乱码 | 客户端字符集不是 utf8mb4 | 执行脚本时加 `--default-character-set=utf8mb4` |
+| 前端依赖安装慢 | 首次 `npm install` | 可配置国内镜像后重试 |
+| `start.ps1` 无法运行 | PowerShell 执行策略 | `powershell -ExecutionPolicy Bypass -File .\start.ps1` |
+
+---
+
+## 九、部署实测记录（P3-3）
+
+| 项 | 结果 |
+|---|---|
+| 本机（Windows 11 / JDK 21 运行 JDK 17 字节码 / Maven 3.9.6 / MySQL 8.0.34 / Node 24） | `mvn compile` 通过；后端启动、Hikari 连接成功、`/api/health` 返回 UP；`sql/01→02→03` 导入成功 |
+| 生成器 large 档 | 33 秒生成 54 MB / 150000 考生 / 1305301 志愿；两次 MD5 一致 |
+| 导入 / CRUD / 统计 / 导出接口 | 本机冒烟通过（详见 W16 验收记录） |
+| 他人电脑从零复现 | **待完成**——需另一位同学在干净环境执行 `start.ps1` 并留存截图 / 录屏 |
+
+> 若执行过程出现问题，请记录：操作系统与版本、JDK/Maven/Node/MySQL 版本、执行到哪一步、
+> 完整报错文本；这些信息会直接用来修复脚本与本文档。

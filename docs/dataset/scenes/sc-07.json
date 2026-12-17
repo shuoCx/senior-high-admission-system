@@ -1,0 +1,111 @@
+{
+  "datasetId": "SC-07",
+  "title": "一批结转只进本校三批；三、四批不互转（R-H02 / H05）",
+  "rules": "R-H02 R-H05",
+  "question": "101 一批剩 1 个名额，三批接收；104 只有四批计划，它的余额会不会被牵连？",
+  "note": "一批 2 个名额只有 1 人达线 → 剩 1 结转三批（1301: 2+1=3）；四批 1404 只被 S02 用掉 1 个，余额 1 与一二批无关；三、四批之间不得互相结转（R-H05）。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "梁彦博",
+      "juniorId": "J01",
+      "score": 705,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "陈一鸣",
+      "juniorId": "J02",
+      "score": 690,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1101,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 101,
+      "controlLine": 700,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1404,
+      "batch": 4,
+      "category": "统招",
+      "schoolId": 104,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 4,
+      "order": 1,
+      "schoolId": 104
+    }
+  ],
+  "qualifications": [
+    {
+      "studentId": "S01",
+      "schoolId": 101,
+      "examRank": 1
+    }
+  ]
+}

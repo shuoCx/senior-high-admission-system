@@ -1,0 +1,114 @@
+{
+  "datasetId": "SC-09",
+  "title": "前批落选不影响后批资格（R-D04）",
+  "rules": "R-D04",
+  "question": "一批因未达控制线落选，二批还有名额与志愿：还能被二批录取吗？",
+  "note": "预期：批 1 记 skip（未达计划控制线），批 2 (2,2,1) 录取 1201；不得把落选者标成「已处理」退出候选池。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "王雨桐",
+      "juniorId": "J01",
+      "score": 690,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1101,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 101,
+      "controlLine": 700,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1200,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 0,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1201,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": "J01",
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S01",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    }
+  ],
+  "qualifications": [
+    {
+      "studentId": "S01",
+      "schoolId": 101,
+      "examRank": 1
+    }
+  ]
+}
