@@ -11,7 +11,7 @@ import java.util.List;
 @Data
 public class ImportResultDTO {
 
-    /** 校验通过的数据行数（不落库） */
+    /** 成功落库的数据行数（存在任何错误时整文件拒绝，successCount=0） */
     private int successCount;
 
     /** 错误条数（同一行可有多条） */
