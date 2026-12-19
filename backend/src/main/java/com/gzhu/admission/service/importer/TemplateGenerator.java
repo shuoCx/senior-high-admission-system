@@ -41,18 +41,18 @@ public final class TemplateGenerator {
                         List.of("CZ001", "广州市第二中学初中部", "2026")));
         write(dir.resolve("考生.xlsx"),
                 new SheetSpec("data", ExcelImportService.HEADERS.get("students"),
-                        List.of("S20260001", "张三", "CZ001", "685.5", "1")));
+                        List.of("20260001", "张三", "CZ001", "686", "1")));
         write(dir.resolve("招生计划.xlsx"),
                 new SheetSpec("data", ExcelImportService.HEADERS.get("plans"),
-                        List.of("GZ001", "2", "1", "50", "620.0")),
+                        List.of("GZ001", "2", "2", "50", "620.0")),
                 new SheetSpec("quota", List.of("junior_id", "allocated_quota"),
                         List.of("CZ001", "5")));
         write(dir.resolve("自主招生资格.xlsx"),
                 new SheetSpec("data", ExcelImportService.HEADERS.get("qualifications"),
-                        List.of("S20260001", "GZ001", "1", "3")));
+                        List.of("20260001", "GZ001", "1", "3")));
         write(dir.resolve("志愿.xlsx"),
                 new SheetSpec("data", ExcelImportService.HEADERS.get("choices"),
-                        List.of("S20260001", "2", "1", "GZ001")));
+                        List.of("20260001", "2", "1", "GZ001")));
 
         System.out.println("模板生成完成：共生成 6 个文件，目录 " + dir.toAbsolutePath());
     }
