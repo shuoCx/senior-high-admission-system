@@ -1,5 +1,5 @@
 // src/api/mock-mock-interceptor.js
-// ⚠️ 单一 Mock 开关文件：后端就绪后，在 request.js 中注释 setupMock(request) 即可切换真实接口
+// ⚠️ 单一 Mock 开关文件：在 request.js 中通过 VITE_USE_MOCK=false 关闭
 
 let currentProgress = 0
 
@@ -13,21 +13,63 @@ const createMockAdapter = (mockData, config) => {
   })
 }
 
-// 滑档基线数据：SchoolStatDTO 列表
-const mockSchoolStats = [
-  { schoolId: 'H101', schoolName: '广州市越秀区第1中学', batch: 1, planCount: 1, initialQuota: 1, admittedCount: 1, completionRate: 1.0, minScore: 748 },
-  { schoolId: 'H101', schoolName: '广州市越秀区第1中学', batch: 2, planCount: 1, initialQuota: 5, admittedCount: 5, completionRate: 1.0, minScore: 660 },
-  { schoolId: 'H101', schoolName: '广州市越秀区第1中学', batch: 3, planCount: 1, initialQuota: 4, admittedCount: 4, completionRate: 1.0, minScore: 601 },
-  { schoolId: 'H102', schoolName: '广州市荔湾区第1中学', batch: 1, planCount: 1, initialQuota: 1, admittedCount: 1, completionRate: 1.0, minScore: 735 },
-  { schoolId: 'H102', schoolName: '广州市荔湾区第1中学', batch: 2, planCount: 1, initialQuota: 5, admittedCount: 5, completionRate: 1.0, minScore: 644 },
-  { schoolId: 'H102', schoolName: '广州市荔湾区第1中学', batch: 3, planCount: 1, initialQuota: 4, admittedCount: 4, completionRate: 1.0, minScore: 640 },
-  { schoolId: 'H103', schoolName: '广州市天河区第1中学', batch: 4, planCount: 1, initialQuota: 20, admittedCount: 8, completionRate: 0.4, minScore: 496 },
-  { schoolId: 'H104', schoolName: '广州市白云区第1中学', batch: 4, planCount: 1, initialQuota: 1, admittedCount: 1, completionRate: 1.0, minScore: 628 },
-  // 额外一条“无人录取”演示，minScore 按 R-K04 返回“无”
-  { schoolId: 'H105', schoolName: '广州市海珠区第1中学', batch: 4, planCount: 1, initialQuota: 2, admittedCount: 0, completionRate: 0, minScore: '无' }
+// 999：/plans 返回 SC-05 二批两行 + SC-06/SC-10 的 1301
+// 转出数口径（R-L04 v1.1）：初始 + 转入 − 转出 = 已录 + 剩余。
+// 二批两行是 SC-06 的结转来源（各转出 1，明细 J01 1 / J02 1），故转出后余额归零。
+const mockPlans999 = [
+  { planId: 101, schoolName: '广州市越秀区第1中学', batch: 2, category: 2, juniorId: 'J01', juniorName: '广州市越秀区第1初级中学', initialQuota: 3, transferredIn: 0, transferredOut: 1, admittedCount: 2, remaining: 0, completionRate: 0.6667 },
+  { planId: 101, schoolName: '广州市越秀区第1中学', batch: 2, category: 2, juniorId: 'J02', juniorName: '广州市荔湾区第1初级中学', initialQuota: 2, transferredIn: 0, transferredOut: 1, admittedCount: 1, remaining: 0, completionRate: 0.5 },
+  { planId: 1301, schoolName: '广州市天河区第1中学', batch: 3, category: 3, juniorId: null, juniorName: null, initialQuota: 2, transferredIn: 2, transferredOut: 0, admittedCount: 4, remaining: 0, completionRate: 1.0 }
 ]
 
-// 分数分布：ScoreRangeDTO 列表，总和 = 29 名录取考生
+// 999：/transfers 返回 SC-06 结转 1 条、金额 2，明细 J01 1 + J02 1
+const mockTransfers999 = [
+  {
+    transferId: 1,
+    fromPlanId: 101,
+    toPlanId: 1301,
+    amount: 2,
+    fromSchoolName: '广州市越秀区第1中学',
+    toSchoolName: '广州市天河区第1中学',
+    fromBatch: 2,
+    toBatch: 3,
+    details: [
+      { transferId: 1, juniorId: 'J01', juniorName: '广州市越秀区第1初级中学', amount: 1 },
+      { transferId: 1, juniorId: 'J02', juniorName: '广州市荔湾区第1初级中学', amount: 1 }
+    ]
+  }
+]
+
+// 999：计划级五字段。101 为二批汇总演示；1301 按 E 的 SC-10
+const mockPlanStats999 = {
+  101: {
+    planId: 101, schoolName: '广州市越秀区第1中学', batch: 2, category: 2,
+    initialQuota: 5, transferredIn: 0, transferredOut: 0, admittedCount: 3, remaining: 2,
+    minScore: 680, minScoreTieRank: 1,
+    lastAdmittedChoiceOrder: 1, lastAdmittedScore: 720, lastAdmittedTieRank: 1
+  },
+  1301: {
+    planId: 1301, schoolName: '广州市天河区第1中学', batch: 3, category: 3,
+    initialQuota: 2, transferredIn: 2, transferredOut: 0, admittedCount: 4, remaining: 0,
+    minScore: 640, minScoreTieRank: 1,
+    lastAdmittedChoiceOrder: 3, lastAdmittedScore: 650, lastAdmittedTieRank: 1
+  }
+}
+
+// 996：SC-11 无人录取，五字段按 R-K04 返回「无」
+const mockPlans996 = [
+  { planId: 1301, schoolName: '广州市天河区第1中学', batch: 3, category: 3, juniorId: null, juniorName: null, initialQuota: 2, transferredIn: 0, transferredOut: 0, admittedCount: 0, remaining: 2, completionRate: 0 }
+]
+
+const mockPlanStats996 = {
+  1301: {
+    planId: 1301, schoolName: '广州市天河区第1中学', batch: 3, category: 3,
+    initialQuota: 2, transferredIn: 0, transferredOut: 0, admittedCount: 0, remaining: 2,
+    minScore: '无', minScoreTieRank: '无',
+    lastAdmittedChoiceOrder: '无', lastAdmittedScore: '无', lastAdmittedTieRank: '无'
+  }
+}
+
 const mockScoreDistribution = [
   { range: '700-749', count: 2 },
   { range: '650-699', count: 5 },
@@ -37,21 +79,11 @@ const mockScoreDistribution = [
   { range: '450-499', count: 4 }
 ]
 
-// 考生结果：StudentResultDTO
 const mockStudentResults = {
   18: {
-    studentId: 18,
-    name: '秦朗',
-    juniorName: '广州市越秀区第1初级中学',
-    score: 630,
-    tieRank: 1,
-    admitted: true,
-    admission: {
-      schoolName: '广州市天河区第1中学',
-      batch: 4,
-      choiceOrder: 1,
-      admitSeq: 21
-    },
+    studentId: 18, name: '秦朗', juniorName: '广州市越秀区第1初级中学',
+    score: 630, tieRank: 1, admitted: true,
+    admission: { schoolName: '广州市天河区第1中学', batch: 4, choiceOrder: 1, admitSeq: 21 },
     trace: [
       { batch: 2, gradLevel: 4, choiceRound: 1, targetSchool: '广州市越秀区第1中学', actionText: '跳过', reason: '名额已满', balanceAfter: 0, lastAdmittedInfo: '魏丽佑 660 志愿1' },
       { batch: 3, gradLevel: 4, choiceRound: 1, targetSchool: '广州市荔湾区第1中学', actionText: '跳过', reason: '名额已满', balanceAfter: 0, lastAdmittedInfo: '郑文博 640 志愿1' },
@@ -61,13 +93,8 @@ const mockStudentResults = {
     unadmittedReason: null
   },
   20: {
-    studentId: 20,
-    name: '高博文',
-    juniorName: '广州市荔湾区第1初级中学',
-    score: 626,
-    tieRank: 1,
-    admitted: false,
-    admission: null,
+    studentId: 20, name: '高博文', juniorName: '广州市荔湾区第1初级中学',
+    score: 626, tieRank: 1, admitted: false, admission: null,
     trace: [
       { batch: 1, gradLevel: 0, choiceRound: 0, targetSchool: '广州市荔湾区第1中学', actionText: '跳过', reason: '低于控制线', balanceAfter: 0, lastAdmittedInfo: null },
       { batch: 2, gradLevel: 4, choiceRound: 1, targetSchool: '广州市荔湾区第1中学', actionText: '跳过', reason: '名额已满', balanceAfter: 0, lastAdmittedInfo: null },
@@ -76,6 +103,25 @@ const mockStudentResults = {
       { batch: 4, gradLevel: 4, choiceRound: 1, targetSchool: '广州市白云区第1中学', actionText: '跳过', reason: '名额已满', balanceAfter: 0, lastAdmittedInfo: '余志超 628 志愿1' }
     ],
     unadmittedReason: '名额已满'
+  },
+  // SC-11：低于 L=492，无 trace；按 #73 口径后端返回「低于控制线」
+  30: {
+    studentId: 30, name: '王梓萱', juniorName: '广州市荔湾区第1初级中学',
+    score: 488, tieRank: 1, admitted: false, admission: null,
+    trace: [],
+    unadmittedReason: '低于控制线'
+  },
+  31: {
+    studentId: 31, name: '陈嘉树', juniorName: '广州市越秀区第1初级中学',
+    score: 470, tieRank: 1, admitted: false, admission: null,
+    trace: [],
+    unadmittedReason: '低于控制线'
+  },
+  32: {
+    studentId: 32, name: '苏雨桐', juniorName: '广州市越秀区第1初级中学',
+    score: 491, tieRank: 1, admitted: false, admission: null,
+    trace: [],
+    unadmittedReason: '低于控制线'
   }
 }
 
@@ -84,110 +130,85 @@ export const setupMock = (axiosInstance) => {
     const url = config.url || ''
     const method = (config.method || '').toLowerCase()
 
-    // ---------- 演示用：997 触发业务错误 1008，998 返回空数据 ----------
+    // ---------- 演示：997 触发业务错误 1008，998 返回空数据 ----------
     if (url.includes('/runs/997/')) {
-      const mockData = { code: 1008, message: '输入已锁定', data: null }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 1008, message: '输入已锁定', data: null }, config)
       return config
     }
 
-    if (url === '/runs/998/stats/schools' && method === 'get') {
-      const mockData = { code: 0, message: 'success', data: [] }
-      config.adapter = createMockAdapter(mockData, config)
+    if (url === '/runs/998/plans' && method === 'get') {
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: [] }, config)
       return config
     }
     if (url === '/runs/998/stats/score-distribution' && method === 'get') {
-      const mockData = { code: 0, message: 'success', data: [] }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: [] }, config)
       return config
     }
     if (url.startsWith('/runs/998/students/') && method === 'get') {
-      const mockData = { code: 0, message: 'success', data: null }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: null }, config)
       return config
     }
 
-    // ---------- W16 统计五字段：GET /runs/{runId}/stats/schools ----------
-    if (url === '/runs/999/stats/schools' && method === 'get') {
-      const mockData = { code: 0, message: 'success', data: mockSchoolStats }
-      config.adapter = createMockAdapter(mockData, config)
+    // ---------- 996：SC-11 无人录取五字段 ----------
+    if (url === '/runs/996/plans' && method === 'get') {
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: mockPlans996 }, config)
+      return config
+    }
+    if (url.startsWith('/runs/996/stats/plans/') && method === 'get') {
+      const pid = Number(url.split('/').pop())
+      const data = mockPlanStats996[pid] || null
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data }, config)
       return config
     }
 
-    // ---------- W16 分数分布：GET /runs/{runId}/stats/score-distribution ----------
+    // ---------- 999：投档执行 / 余额 / 结转 / 计划级五字段 / 考生 / 分数分布 ----------
+    if (url === '/runs/999/plans' && method === 'get') {
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: mockPlans999 }, config)
+      return config
+    }
+    if (url === '/runs/999/transfers' && method === 'get') {
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: mockTransfers999 }, config)
+      return config
+    }
+    if (url.startsWith('/runs/999/stats/plans/') && method === 'get') {
+      const pid = Number(url.split('/').pop())
+      const data = mockPlanStats999[pid] || null
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data }, config)
+      return config
+    }
     if (url === '/runs/999/stats/score-distribution' && method === 'get') {
-      const mockData = { code: 0, message: 'success', data: mockScoreDistribution }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: mockScoreDistribution }, config)
       return config
     }
-
-    // ---------- W16 考生查询：GET /runs/{runId}/students/{studentId} ----------
     if (url.startsWith('/runs/999/students/') && method === 'get') {
       const sid = Number(url.split('/').pop())
-      const result = mockStudentResults[sid]
-      if (result) {
-        const mockData = { code: 0, message: 'success', data: result }
-        config.adapter = createMockAdapter(mockData, config)
-        } else {
-        const mockData = { code: 0, message: 'success', data: null }
-        config.adapter = createMockAdapter(mockData, config)
-      }
+      const data = mockStudentResults[sid] || null
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data }, config)
       return config
     }
 
-    // ---------- 以下保留 W15 投档执行页的 Mock，避免破坏已验收页面 ----------
+    // ---------- 投档执行：POST /runs + 轮询 /runs/999 ----------
     if (url === '/runs' && method === 'post') {
       if (config.data && config.data.triggerError) {
         return Promise.reject({
-          response: {
-            data: { code: 1003, message: '重复志愿拒绝，同一批次不能填报同一学校', data: null }
-          }
+          response: { data: { code: 1003, message: '重复志愿拒绝，同一批次不能填报同一学校', data: null } }
         })
       }
       currentProgress = 0
-      const mockData = { code: 0, message: 'success', data: { runId: 999 } }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data: { runId: 999 } }, config)
       return config
     }
 
     if (url === '/runs/999' && method === 'get') {
-      currentProgress += 20
+      currentProgress += 50
       const isFinished = currentProgress >= 100
-      const mockData = {
-        code: 0,
-        message: 'success',
-        data: {
-          status: isFinished ? 'SUCCESS' : 'RUNNING',
-          currentBatch: isFinished ? 4 : 3,
-          currentRound: isFinished ? 6 : 2,
-          admittedCount: isFinished ? 5000 : 1500,
-          progressPercent: isFinished ? 100 : currentProgress
-        }
+      const data = {
+        runId: 999,
+        status: isFinished ? 2 : 1, // Integer：1 进行中 / 2 完成
+        admittedCount: isFinished ? 29 : 0,
+        logCount: isFinished ? 100 : 0
       }
-      config.adapter = createMockAdapter(mockData, config)
-      return config
-    }
-
-    if (url === '/runs/999/balances' && method === 'get') {
-      const mockData = {
-        code: 0,
-        data: [
-          { planId: 101, initialQuota: 50, transferredIn: 10, transferredOut: 0, admittedCount: 55, remaining: 5 },
-          { planId: 102, initialQuota: 100, transferredIn: 0, transferredOut: 100, admittedCount: 100, remaining: 0 }
-        ]
-      }
-      config.adapter = createMockAdapter(mockData, config)
-      return config
-    }
-
-    if (url === '/runs/999/transfers' && method === 'get') {
-      const mockData = {
-        code: 0,
-        data: [
-          { fromPlanId: 101, toPlanId: 103, amount: 10, type: '第一批结转' }
-        ]
-      }
-      config.adapter = createMockAdapter(mockData, config)
+      config.adapter = createMockAdapter({ code: 0, message: 'success', data }, config)
       return config
     }
 

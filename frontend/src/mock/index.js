@@ -48,7 +48,7 @@ export const mockStudentResult = {
   score: 705, 
   tieRank: 288,
   admitted: true, 
-  admission: { schoolName: '真光中学', batch: 3, choiceOrder: 4, admitSeq: 1024 },
+  admission: { schoolName: '真光中学', batch: 3, choiceOrder: 2, admitSeq: 1024 },
   trace: [
     { batch: 3, gradLevel: 2, choiceRound: 1, targetSchool: '广雅中学', action: '跳过', reason: '名额已满', balanceAfter: 0 },
     { batch: 3, gradLevel: 2, choiceRound: 2, targetSchool: '真光中学', action: '录取', reason: null, balanceAfter: 1 }
@@ -58,10 +58,10 @@ export const mockStudentResult = {
 
 // 4. 对照实验 - Diff Mock（对应契约 7.3）
 export const mockCompareResult = {
-  runA: { runId: 1, params: { g1: 20, delta: 2, l: 3 } },
-  runB: { runId: 2, params: { g1: 30, delta: 2, l: 3 } },
+  runA: { runId: 1, params: { g1: 712, delta: 40, l: 492 } },
+  runB: { runId: 2, params: { g1: 720, delta: 40, l: 492 } },
   diffStudents: [
-    { studentId: 'S001', name: '小H', runA结果: '真光中学 (志愿 2)', runB结果: '未录取', 变化说明: 'G1改变导致滑档' }
+    { studentId: 'S001', name: '小H', runA结果: '真光中学 (志愿 2)', runB结果: '未录取', 变化说明: 'G1 改变导致滑档' }
   ],
   unchangedCount: 999,
   planDiff: [

@@ -1,11 +1,20 @@
 <template>
   <div class="stats-five">
+    <el-alert
+      v-if="isMock"
+      title="当前为 mock 演示数据，真实接口待 A/G 补齐后联调"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
+
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
         <el-form-item label="运行ID">
           <el-input v-model="runId" style="width: 120px;" placeholder="999" />
           <span style="margin-left: 8px; color: #909399; font-size: 12px;">
-            测试用：998=空态，997=错误态
+            测试：999=SC-10，996=SC-11，998=空态，997=错误态
           </span>
         </el-form-item>
         <el-form-item label="批次">
@@ -18,12 +27,7 @@
         </el-form-item>
         <el-form-item label="高中">
           <el-select v-model="schoolFilter" clearable filterable placeholder="全部高中" style="width: 220px;">
-            <el-option
-              v-for="school in schoolOptions"
-              :key="school"
-              :label="school"
-              :value="school"
-            />
+            <el-option v-for="s in schoolOptions" :key="s" :label="s" :value="s" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -32,41 +36,32 @@
       </el-form>
     </el-card>
 
-    <el-alert
-      v-if="errorMsg"
-      :title="errorMsg"
-      type="error"
-      show-icon
-      style="margin-bottom: 16px;"
-    />
+    <el-alert v-if="errorMsg" :title="errorMsg" type="error" show-icon style="margin-bottom: 16px;" />
 
     <el-card v-loading="loading">
       <template #header>
-        <span>统计五字段（学校 × 批次）</span>
+        <span>统计五字段（计划级，PlanStatDTO）</span>
       </template>
 
-      <el-table
-        v-if="filteredRows.length > 0"
-        :data="filteredRows"
-        border
-        style="width: 100%"
-      >
-        <el-table-column prop="schoolName" label="高中" min-width="220" />
-        <el-table-column prop="batch" label="批次" width="80" />
-        <el-table-column prop="planCount" label="计划数" width="90" />
-        <el-table-column prop="initialQuota" label="初始名额" width="100" />
-        <el-table-column prop="admittedCount" label="录取数" width="90" />
-        <el-table-column label="完成率" width="110">
-          <template #default="scope">
-            {{ formatRate(scope.row.completionRate) }}
-          </template>
+      <el-table v-if="filteredRows.length > 0" :data="filteredRows" border style="width: 100%">
+        <el-table-column prop="planId" label="计划号" width="90" />
+        <el-table-column prop="schoolName" label="高中" min-width="180" />
+        <el-table-column prop="batch" label="批次" width="70" />
+        <el-table-column prop="admittedCount" label="录取数" width="80" />
+        <el-table-column label="最低录取分" width="110">
+          <template #default="scope">{{ display(scope.row.minScore) }}</template>
         </el-table-column>
-        <el-table-column label="录取最低分" width="120">
-          <template #default="scope">
-            <span :style="{ color: scope.row.minScore === '无' ? '#909399' : '#303133' }">
-              {{ scope.row.minScore }}
-            </span>
-          </template>
+        <el-table-column label="最低分同分序号" width="130">
+          <template #default="scope">{{ display(scope.row.minScoreTieRank) }}</template>
+        </el-table-column>
+        <el-table-column label="末位志愿序号" width="120">
+          <template #default="scope">{{ display(scope.row.lastAdmittedChoiceOrder) }}</template>
+        </el-table-column>
+        <el-table-column label="末位分数" width="100">
+          <template #default="scope">{{ display(scope.row.lastAdmittedScore) }}</template>
+        </el-table-column>
+        <el-table-column label="末位同分序号" width="120">
+          <template #default="scope">{{ display(scope.row.lastAdmittedTieRank) }}</template>
         </el-table-column>
       </el-table>
 
@@ -79,6 +74,8 @@
 import { ref, computed, onMounted } from 'vue'
 import request from '@/api/request'
 
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
+
 const runId = ref('999')
 const loading = ref(false)
 const errorMsg = ref('')
@@ -86,22 +83,22 @@ const rows = ref([])
 const batchFilter = ref('')
 const schoolFilter = ref('')
 
-const schoolOptions = computed(() => {
-  return [...new Set(rows.value.map(item => item.schoolName))]
-})
+const display = (v) => {
+  if (v === null || v === undefined || v === '' || v === '无') return '无'
+  return v
+}
 
-const filteredRows = computed(() => {
-  return rows.value.filter(item => {
+const schoolOptions = computed(() =>
+  [...new Set(rows.value.map(i => i.schoolName).filter(Boolean))]
+)
+
+const filteredRows = computed(() =>
+  rows.value.filter(item => {
     const batchOk = !batchFilter.value || item.batch === batchFilter.value
     const schoolOk = !schoolFilter.value || item.schoolName === schoolFilter.value
     return batchOk && schoolOk
   })
-})
-
-const formatRate = (rate) => {
-  if (rate === null || rate === undefined) return '无'
-  return `${(Number(rate) * 100).toFixed(1)}%`
-}
+)
 
 const fetchStats = async () => {
   if (!runId.value) {
@@ -112,8 +109,18 @@ const fetchStats = async () => {
   errorMsg.value = ''
   rows.value = []
   try {
-    const res = await request.get(`/runs/${runId.value}/stats/schools`)
-    rows.value = res.data || []
+    // E 已确认：先 /plans 取计划列表，再逐个 /stats/plans/{planId}
+    const planRes = await request.get(`/runs/${runId.value}/plans`)
+    const plans = planRes.data || []
+    const planIds = [...new Set(plans.map(p => p.planId).filter(v => v != null))]
+    const statsList = await Promise.all(
+      planIds.map(pid =>
+        request.get(`/runs/${runId.value}/stats/plans/${pid}`)
+          .then(r => r.data)
+          .catch(() => null)
+      )
+    )
+    rows.value = statsList.filter(Boolean)
   } catch (e) {
     errorMsg.value = '加载统计五字段失败，请检查运行ID或后端接口'
   } finally {

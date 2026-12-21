@@ -1,8 +1,16 @@
 <template>
   <div class="dispatch-view">
     <h2>投档执行</h2>
-    
-    <!-- 操作区 -->
+
+    <el-alert
+      v-if="isMock"
+      title="当前为 mock 演示数据，真实接口待 A/G 补齐后联调"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
+
     <el-card class="box-card" style="margin-bottom: 20px;">
       <el-form :inline="true">
         <el-form-item label="数据版本 (dataVersion)">
@@ -17,51 +25,63 @@
       </el-form>
     </el-card>
 
-    <!-- 进度展示区 (有 runId 时才显示) -->
     <el-card class="box-card" v-if="runId">
       <template #header>
         <div class="card-header">
           <span>运行状态：Run #{{ runId }}</span>
-          <el-tag :type="runData.status === 'RUNNING' ? 'warning' : 'success'">
-            {{ runData.status === 'RUNNING' ? '正在投档' : '执行完成' }}
-          </el-tag>
+          <el-tag :type="statusTagType">{{ statusText }}</el-tag>
         </div>
       </template>
-      
-      <div class="progress-container">
-        <el-progress :percentage="runData.progressPercent" :status="runData.status === 'RUNNING' ? '' : 'success'" />
-      </div>
 
-      <el-descriptions title="当前处理进度" :column="3" border>
-        <el-descriptions-item label="当前批次">第 {{ runData.currentBatch }} 批</el-descriptions-item>
-        <el-descriptions-item label="当前轮次">第 {{ runData.currentRound }} 轮</el-descriptions-item>
-        <el-descriptions-item label="已录取人数">{{ runData.admittedCount }} 人</el-descriptions-item>
+      <el-descriptions title="运行信息" :column="3" border>
+        <el-descriptions-item label="状态">{{ statusText }}</el-descriptions-item>
+        <el-descriptions-item label="已录取人数">{{ display(runData.admittedCount) }}</el-descriptions-item>
+        <el-descriptions-item label="日志条数">{{ display(runData.logCount) }}</el-descriptions-item>
       </el-descriptions>
+      <!-- 后端 RunDetailDTO 暂无 progressPercent / currentBatch / currentRound，前端不显示假值 -->
     </el-card>
 
-    <!-- 运行完成后的结果区 -->
-    <div v-if="runData.status === 'SUCCESS'">
-      <!-- 余额表 -->
+    <div v-if="isDone">
       <el-card class="box-card" style="margin-top: 20px;">
-        <template #header><span>计划余额刷新</span></template>
+        <template #header><span>计划余额刷新（/runs/{id}/plans）</span></template>
         <el-table :data="balances" border size="small">
-          <el-table-column prop="planId" label="计划ID" width="100" />
-          <el-table-column prop="initialQuota" label="初始名额" width="100" />
-          <el-table-column prop="transferredIn" label="转入名额" width="100" />
-          <el-table-column prop="transferredOut" label="转出名额" width="100" />
-          <el-table-column prop="admittedCount" label="已录取数" width="100" />
-          <el-table-column prop="remaining" label="剩余余额" width="100" />
+          <el-table-column prop="planId" label="计划ID" width="90" />
+          <el-table-column prop="schoolName" label="高中" min-width="160" />
+          <el-table-column prop="batch" label="批次" width="70" />
+          <el-table-column prop="category" label="类别" width="70" />
+          <el-table-column label="名额初中" min-width="140">
+            <template #default="scope">
+              {{ scope.row.juniorName || scope.row.juniorId || '—' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="initialQuota" label="初始名额" width="90" />
+          <el-table-column prop="transferredIn" label="转入" width="80" />
+          <el-table-column prop="transferredOut" label="转出" width="80" />
+          <el-table-column prop="admittedCount" label="已录" width="80" />
+          <el-table-column prop="remaining" label="剩余" width="80" />
+          <el-table-column label="完成率" width="100">
+            <template #default="scope">{{ formatRate(scope.row.completionRate) }}</template>
+          </el-table-column>
         </el-table>
       </el-card>
 
-      <!-- 结转表 -->
       <el-card class="box-card" style="margin-top: 20px;">
-        <template #header><span>结转流水</span></template>
+        <template #header><span>结转流水（/runs/{id}/transfers）</span></template>
         <el-table :data="transfers" border size="small">
-          <el-table-column prop="fromPlanId" label="来源计划" width="120" />
-          <el-table-column prop="toPlanId" label="去向计划" width="120" />
+          <el-table-column type="expand">
+            <template #default="scope">
+              <el-table :data="scope.row.details || []" size="small" border style="width: 100%">
+                <el-table-column prop="juniorId" label="初中编号" width="120" />
+                <el-table-column prop="juniorName" label="初中校名" min-width="160" />
+                <el-table-column prop="amount" label="结转数量" width="100" />
+              </el-table>
+            </template>
+          </el-table-column>
+          <el-table-column prop="fromSchoolName" label="来源高中" min-width="160" />
+          <el-table-column prop="fromBatch" label="来源批次" width="90" />
+          <el-table-column prop="toSchoolName" label="去向高中" min-width="160" />
+          <el-table-column prop="toBatch" label="去向批次" width="90" />
           <el-table-column prop="amount" label="结转数量" width="100" />
-          <el-table-column prop="type" label="结转类型" />
         </el-table>
       </el-card>
     </div>
@@ -69,97 +89,109 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted } from 'vue'
+import { ref, computed, onUnmounted } from 'vue'
 import request from '@/api/request'
 import { ElMessage } from 'element-plus'
+
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
 const dataVersion = ref('1')
 const loading = ref(false)
 const runId = ref(null)
 
-// 运行状态响应式数据
 const runData = ref({
-  status: 'RUNNING',
-  currentBatch: 0,
-  currentRound: 0,
-  admittedCount: 0,
-  progressPercent: 0
+  status: 1,
+  admittedCount: null,
+  logCount: null
 })
 
-// 结果数据
 const balances = ref([])
 const transfers = ref([])
-
 let pollTimer = null
 
-// 发起投档
+const isRunning = computed(() => runData.value.status === 1 || runData.value.status === 'RUNNING')
+const isDone = computed(() => runData.value.status === 2 || runData.value.status === 'SUCCESS')
+const isFailed = computed(() => runData.value.status === 3 || runData.value.status === 'FAILED')
+
+const statusText = computed(() => {
+  if (isRunning.value) return '进行中'
+  if (isDone.value) return '完成'
+  if (isFailed.value) return '失败'
+  return '未知'
+})
+
+const statusTagType = computed(() => {
+  if (isRunning.value) return 'warning'
+  if (isDone.value) return 'success'
+  if (isFailed.value) return 'danger'
+  return 'info'
+})
+
+const display = (v) => (v === null || v === undefined ? '无' : v)
+
+const formatRate = (rate) => {
+  if (rate === null || rate === undefined) return '无'
+  return `${(Number(rate) * 100).toFixed(1)}%`
+}
+
 const startRun = async (triggerError = false) => {
-  if (!dataVersion.value) {
-    ElMessage.warning('请输入 dataVersion')
-    return
-  }
-  
   loading.value = true
-  runId.value = null // 重置
-  runData.value.status = 'RUNNING'
+  runId.value = null
+  balances.value = []
+  transfers.value = []
   if (pollTimer) clearInterval(pollTimer)
 
   try {
-    const res = await request.post('/runs', { 
+    const res = await request.post('/runs', {
       dataVersion: Number(dataVersion.value),
-      triggerError // 传递给 mock 拦截器，决定是否报错
+      g1: 712,
+      delta: 40,
+      l: 492,
+      triggerError
     })
-    
-    // 成功拿到 runId
     runId.value = res.data.runId
+    runData.value = { status: 1, admittedCount: null, logCount: null }
     ElMessage.success('投档任务已发起！')
-    
-    // 开启轮询
     startPolling()
-  } catch (error) {
-    // 错误已经被 request.js 的全局拦截器捕获并弹窗了（ElMessage）
-    // 这里不需要再弹原生 alert
+  } catch (e) {
+    // request.js 已统一 ElMessage
   } finally {
     loading.value = false
   }
 }
 
-// 轮询进度
 const startPolling = () => {
   pollTimer = setInterval(async () => {
     try {
       const res = await request.get(`/runs/${runId.value}`)
-      const data = res.data
-      
-      runData.value = data
-      
-      // 如果状态变为成功，停止轮询，并拉取余额和结转
-      if (data.status === 'SUCCESS') {
+      runData.value = res.data || {}
+      if (isDone.value) {
         clearInterval(pollTimer)
         ElMessage.success('投档执行完成！')
         fetchRunDetails()
+      } else if (isFailed.value) {
+        clearInterval(pollTimer)
+        ElMessage.error('投档执行失败')
       }
-    } catch (error) {
+    } catch (e) {
       clearInterval(pollTimer)
     }
-  }, 2000) // 2秒间隔
+  }, 2000)
 }
 
-// 拉取最终结果（余额与结转）
 const fetchRunDetails = async () => {
   try {
-    const [resBalances, resTransfers] = await Promise.all([
-      request.get(`/runs/${runId.value}/balances`),
+    const [planRes, transferRes] = await Promise.all([
+      request.get(`/runs/${runId.value}/plans`),
       request.get(`/runs/${runId.value}/transfers`)
     ])
-    balances.value = resBalances.data
-    transfers.value = resTransfers.data
-  } catch (error) {
-    console.error('拉取详情失败', error)
+    balances.value = planRes.data || []
+    transfers.value = transferRes.data || []
+  } catch (e) {
+    // request.js 已统一提示
   }
 }
 
-// 组件销毁时清理定时器
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
 })
@@ -167,6 +199,5 @@ onUnmounted(() => {
 
 <style scoped>
 .dispatch-view { padding: 20px; }
-.progress-container { margin: 20px 0; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 </style>
