@@ -255,10 +255,12 @@ class EngineSmokeTest {
         assertEquals(0, writer.balances.get("104|"), "三批 H2 录 1 人（S9）→ 剩 0");
         assertEquals(0, writer.balances.get("105|"), "三批 H3 录 1 人（S10）→ 剩 0");
 
-        // 守恒（R-L04）：初始 + 转入 − 已录取 = 剩余（这里只核三批 H1 与二批 J2）
-        // 三批 H1：1 + 2 − 2 = 1 ✓；二批 J2：2 + 0 − 1 = 1 ✓
-        assertEquals(1 + 2 - 2, writer.balances.get("103|"));
-        assertEquals(2 + 0 - 1, writer.balances.get("1202|J2"));
+        // 守恒（R-L04）：初始 + 转入 − 转出 − 已录取 = 剩余
+        // 说明：RecordingWriter 是「调用录制器」，不模拟来源侧转出，故此处按无转出口径核算；
+        //       真实的来源侧归零与 transferred_out 由 SystemInvariants / InMemoryStateWriter 覆盖。
+        // 三批 H1：1 + 2 − 0 − 2 = 1 ✓；二批 J2：2 + 0 − 0 − 1 = 1 ✓
+        assertEquals(1 + 2 - 0 - 2, writer.balances.get("103|"));
+        assertEquals(2 + 0 - 0 - 1, writer.balances.get("1202|J2"));
     }
 
     @Test

@@ -90,6 +90,7 @@ final class SceneCsvWriter {
                     balance.juniorId() == null ? "" : balance.juniorId(),
                     "余额", String.valueOf(balance.remaining()),
                     "初始 " + balance.initialQuota() + " 转入 " + balance.transferredIn()
+                            + " 转出 " + balance.transferredOut()
                             + " 已录 " + balance.admittedCount()
             });
         }

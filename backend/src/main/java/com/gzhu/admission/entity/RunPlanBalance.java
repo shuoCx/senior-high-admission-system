@@ -15,7 +15,8 @@ import lombok.Data;
  * <ul>
  *   <li>UNIQUE(run_id, plan_id, uk_junior)：uk_junior 为生成列
  *       COALESCE(junior_id,'')，使唯一索引覆盖一/三/四批 junior_id 为 NULL 的行</li>
- *   <li>CHECK(remaining = initial_quota + transferred_in - admitted_count)：名额守恒（R-L04）</li>
+ *   <li>CHECK(remaining = initial_quota + transferred_in - transferred_out - admitted_count)：
+ *       名额守恒（R-L04，含转出项）</li>
  *   <li>CHECK(admitted_count &lt;= initial_quota + transferred_in)：不超额（R-L02）</li>
  * </ul></p>
  *
@@ -43,6 +44,14 @@ public class RunPlanBalance {
 
     /** 转入数（仅三批，R-H06：有效计划数＝初始计划数＋转入数） */
     private Integer transferredIn;
+
+    /**
+     * 转出数（一/二批结转走的名额，R-H02/H03）。
+     *
+     * <p>结转时来源行 {@code transferred_out += amount, remaining -= amount}；
+     * 与 R-L04 守恒式 {@code 初始＋转入−转出＝已录取＋剩余} 对应。</p>
+     */
+    private Integer transferredOut;
 
     /** 已录取数 */
     private Integer admittedCount;

@@ -292,6 +292,7 @@ class SlipRerunExperimentTest {
             p.put("schoolName", pm == null ? "" : schoolNames.getOrDefault(pm.schoolId(), ""));
             p.put("initialQuota", b.initialQuota());
             p.put("transferredIn", b.transferredIn());
+            p.put("transferredOut", b.transferredOut());
             p.put("admittedCount", b.admittedCount());
             p.put("remaining", b.remaining());
             ArrayNode admittedIds = p.putArray("admittedStudentIds");
@@ -312,6 +313,9 @@ class SlipRerunExperimentTest {
             ArrayNode ds = t.putArray("details");
             tr.details().forEach(d -> {
                 ObjectNode dn = ds.addObject();
+                if (d.getPlanId() != null) {
+                    dn.put("planId", d.getPlanId());
+                }
                 dn.put("juniorId", d.getJuniorId());
                 dn.put("amount", d.getAmount());
             });
@@ -424,6 +428,7 @@ class SlipRerunExperimentTest {
         return a.path("admittedCount").asInt() == b.path("admittedCount").asInt()
                 && a.path("remaining").asInt() == b.path("remaining").asInt()
                 && a.path("transferredIn").asInt() == b.path("transferredIn").asInt()
+                && a.path("transferredOut").asInt() == b.path("transferredOut").asInt()
                 && a.path("admittedStudentIds").equals(b.path("admittedStudentIds"));
     }
 

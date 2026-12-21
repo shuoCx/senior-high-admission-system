@@ -87,10 +87,19 @@ $env:PRETEST_DATA_DIR = "D:\...\senior-high-admission-system\.pretest-e\docs\dat
 
 一次跑完用 `invariants.assertAll()`；失败消息会**按规则编号逐条列出全部违规**，不是只报第一条。
 
-**R-L04 的口径说明（与 C 的落库实现对齐）**：结转只更新「去向计划」的 `transferred_in` 与 `remaining`，
-来源计划的余额行保持历史值不动，转出量记在 `transfer_log` 流水里（R-H07 证据链）。
-因此对本系统而言，逐行守恒式是 `initialQuota + transferredIn − admittedCount = remaining`，
-另有一条交叉校验：余额行的 `transferredIn` 必须等于流水合计。
+**R-L04 的口径说明（v1.1，已修正）**：结转时**来源侧与去向侧同时更新**——
+去向计划的 `transferred_in += 金额`、`remaining += 金额`；
+来源计划的 `transferred_out += 金额`、`remaining -= 金额`（结转后来源余额归零）。
+因此逐行守恒式是 `initialQuota + transferredIn − transferredOut − admittedCount = remaining`，
+与 `docs/rules.md` R-L04「初始名额＋转入−转出＝已录取人数＋剩余人数」完全一致。
+另有一条交叉校验：余额行的 `transferredIn` / `transferredOut` 必须分别等于结转流水合计。
+
+> **历史口径（v1.0，已废弃）**：早期实现只在去向侧累加转入、来源侧余额「保持历史值不动」，
+> 逐行守恒式写成 `initialQuota + transferredIn − admittedCount = remaining`，
+> 缺了「转出」项，与 R-L04 规则原文不一致——这会导致一批/二批结转后来源计划仍显示原余额
+> （实测一批 40 个名额全部结转，仍显示剩余 40），前端「剩余余额」列与完成率分母全部失真。
+> v1.1 起 `run_plan_balance` 增加 `transferred_out` 列，数据库 CHECK 约束同步改为
+> `remaining = initial_quota + transferred_in − transferred_out − admitted_count`。
 
 ## 四、B 的引擎怎么接入（10 行适配器）
 

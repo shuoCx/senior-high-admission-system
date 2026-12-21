@@ -143,6 +143,11 @@ public class BatchRoundRunner {
             String toKey = AdmitOrSkip.balanceKey(to.getPlanId(), null);
             balances.put(toKey, balances.getOrDefault(toKey, 0) + remain);
 
+            // R-L04：来源计划转出——名额已移交给三批，来源侧余额归零，
+            // 否则「初始＋转入−转出＝已录取＋剩余」在结转后不成立
+            String fromKey = AdmitOrSkip.balanceKey(from.getPlanId(), null);
+            balances.put(fromKey, 0);
+
             TransferCmd cmd = new TransferCmd();
             cmd.setRunId(ctx.getRunId());
             cmd.setFromPlanId(from.getPlanId());
@@ -171,7 +176,9 @@ public class BatchRoundRunner {
                 int remain = admitOrSkip.getBalance(rowPlanId, qa.getJuniorId());
                 if (remain > 0) {
                     total += remain;
-                    details.add(new TransferBatchDetail(qa.getJuniorId(), remain));
+                    details.add(new TransferBatchDetail(rowPlanId, qa.getJuniorId(), remain));
+                    // R-L04：各初中名额行转出后余额归零（与落库侧逐明细更新一致）
+                    balances.put(AdmitOrSkip.balanceKey(rowPlanId, qa.getJuniorId()), 0);
                 }
             }
             if (total <= 0) continue;

@@ -110,7 +110,9 @@ def verify_run(run_file, dataset_file, label):
         pid, jid = p["planId"], p.get("juniorId")
         ids = [sid for sid, a in admitted.items() if a["planId"] == pid and a.get("juniorId") == jid]
         check(p["admittedCount"] == len(ids), f"{label}: R-L05 计划 {pid} 已录数≠明细")
-        check(p["remaining"] == p["initialQuota"] + p["transferredIn"] - p["admittedCount"],
+        # R-L04：初始名额＋转入−转出＝已录取人数＋剩余人数（转出项不可缺，v1.1）
+        tout = p.get("transferredOut", 0)
+        check(p["remaining"] == p["initialQuota"] + p["transferredIn"] - tout - p["admittedCount"],
               f"{label}: R-L04 计划 {pid} 余额不守恒")
         check(p["remaining"] >= 0, f"{label}: R-L02 计划 {pid} 超额录取")
         check(p["initialQuota"] == bal_meta[pid][0], f"{label}: 计划 {pid} 初始名额与输入不一致")

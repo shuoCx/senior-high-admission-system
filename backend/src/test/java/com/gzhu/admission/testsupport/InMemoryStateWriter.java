@@ -38,9 +38,10 @@ import java.util.Set;
  *   <li>S6 finish 只读封版：finish 做 R-L05 汇总复核，之后任何写入被拒绝。</li>
  * </ul></p>
  *
- * <p>余额模型与数据库保持一致：remaining = initialQuota + transferredIn - admittedCount。
+ * <p>余额模型与数据库保持一致：remaining = initialQuota + transferredIn − transferredOut − admittedCount。
  * 一批自招计划、二批名额行（高中×初中）、三批统招计划各自一行；
- * 结转只改「去向计划」的 transferredIn / remaining，来源计划余额不动（由流水记录转出）。</p>
+ * 结转时<b>去向</b>计划 transferredIn/remaining 累加，<b>来源</b>计划 transferredOut 累加、
+ * remaining 归零（二批按各初中明细逐行处理），与落库侧 StateWriterImpl.doTransfer 对齐。</p>
  *
  * <p>用法：
  * <pre>{@code
@@ -55,7 +56,7 @@ public final class InMemoryStateWriter implements StateWriter {
 
     /** 余额行快照（对应 run_plan_balance 一行） */
     public record BalanceRow(long planId, String juniorId, int initialQuota,
-                             int transferredIn, int admittedCount, int remaining) {
+                             int transferredIn, int transferredOut, int admittedCount, int remaining) {
         /** 有效名额 = 初始 + 转入（R-H06） */
         public int effectiveQuota() {
             return initialQuota + transferredIn;
@@ -153,7 +154,7 @@ public final class InMemoryStateWriter implements StateWriter {
                 throw new StateWriteException("initBalances 失败：初始名额非法 planId=" + init.getPlanId());
             }
             BalanceRow row = new BalanceRow(init.getPlanId(), init.getJuniorId(),
-                    init.getInitialQuota(), 0, 0, init.getInitialQuota());
+                    init.getInitialQuota(), 0, 0, 0, init.getInitialQuota());
             if (balances.putIfAbsent(key(init.getPlanId(), init.getJuniorId()), row) != null) {
                 throw new StateWriteException("initBalances 失败：余额行重复 planId=" + init.getPlanId()
                         + ", juniorId=" + init.getJuniorId());
@@ -195,7 +196,7 @@ public final class InMemoryStateWriter implements StateWriter {
         }
         // 三写合一：余额、录取记录、日志一起生效
         balances.put(balanceKey, new BalanceRow(row.planId(), row.juniorId(), row.initialQuota(),
-                row.transferredIn(), row.admittedCount() + 1, row.remaining() - 1));
+                row.transferredIn(), row.transferredOut(), row.admittedCount() + 1, row.remaining() - 1));
         admits.add(new AdmitRecord(cmd.getRunId(), cmd.getStudentId(), cmd.getPlanId(),
                 junior, cmd.getBatch(), cmd.getChoiceOrder(),
                 cmd.getAdmitSeq(), nvl(cmd.getGradLevel()), nvl(cmd.getChoiceRound())));
@@ -256,7 +257,38 @@ public final class InMemoryStateWriter implements StateWriter {
             throw new StateWriteException("结转失败：去向计划余额行不存在 toPlanId=" + toPlanId);
         }
         balances.put(toKey, new BalanceRow(toRow.planId(), toRow.juniorId(), toRow.initialQuota(),
-                toRow.transferredIn() + amount, toRow.admittedCount(), toRow.remaining() + amount));
+                toRow.transferredIn() + amount, toRow.transferredOut(), toRow.admittedCount(),
+                toRow.remaining() + amount));
+
+        // R-L04：来源侧转出——名额已移交去向计划，来源余额归零并记 transferred_out，
+        // 使「初始＋转入−转出＝已录取＋剩余」在结转后依然成立。
+        // 二批（details 非空）来源是父计划但余额行按初中拆分，逐明细定位；
+        // 一批（details 为空）来源是普通计划行，junior_id 为 null。
+        if (details != null && !details.isEmpty()) {
+            for (TransferBatchDetail d : details) {
+                long rowPlanId = d.getPlanId() != null ? d.getPlanId() : fromPlanId;
+                String fromKey = key(rowPlanId, d.getJuniorId());
+                BalanceRow fromRow = balances.get(fromKey);
+                if (fromRow == null) {
+                    throw new StateWriteException("结转失败：二批来源余额行不存在 rowPlanId=" + rowPlanId
+                            + ", fromPlanId=" + fromPlanId + ", juniorId=" + d.getJuniorId());
+                }
+                balances.put(fromKey, new BalanceRow(fromRow.planId(), fromRow.juniorId(),
+                        fromRow.initialQuota(), fromRow.transferredIn(),
+                        fromRow.transferredOut() + d.getAmount(), fromRow.admittedCount(),
+                        fromRow.remaining() - d.getAmount()));
+            }
+        } else {
+            String fromKey = key(fromPlanId, null);
+            BalanceRow fromRow = balances.get(fromKey);
+            if (fromRow == null) {
+                throw new StateWriteException("结转失败：来源余额行不存在 fromPlanId=" + fromPlanId);
+            }
+            balances.put(fromKey, new BalanceRow(fromRow.planId(), fromRow.juniorId(),
+                    fromRow.initialQuota(), fromRow.transferredIn(),
+                    fromRow.transferredOut() + amount, fromRow.admittedCount(),
+                    fromRow.remaining() - amount));
+        }
         transfers.add(new TransferRecord(runId, fromPlanId, toPlanId, amount, details));
     }
 

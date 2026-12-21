@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.gzhu.admission.statewriter.cmd.TransferBatchDetail;
+
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -26,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *       <td>志愿存在且序号一致；一批严格 &gt; 控制线且有自招资格；二批同一初中名额；
  *           二至四批总分 ≥ L（等号可参与）</td><td>是，需要 {@link ScenarioCatalog}</td></tr>
  *   <tr><td>④ 名额守恒</td><td>R-L04</td>
- *       <td>初始 + 转入 − 已录取 = 剩余；转入数与结转流水一致；剩余不为负</td><td>是（转入量取自结转流水）</td></tr>
+ *       <td>初始 + 转入 − 转出 − 已录取 = 剩余；转入/转出数与结转流水一致；剩余不为负</td><td>是（转入/转出量取自结转流水）</td></tr>
  *   <tr><td>⑤ 汇总与明细一致</td><td>R-L05</td>
  *       <td>引擎 RunSummary.admittedCount = 录取记录数 = 各计划已录取数合计</td><td>否</td></tr>
  * </table>
@@ -243,25 +245,49 @@ public final class SystemInvariants {
     public List<String> checkQuotaConservation() {
         List<String> violations = new ArrayList<>();
         Map<Long, Integer> transferredIn = new HashMap<>();
+        Map<Long, Integer> transferredOut = new HashMap<>();
+        Map<Long, Map<String, Integer>> transferredOutByJunior = new HashMap<>();
         for (InMemoryStateWriter.TransferRecord transfer : writer.transfers()) {
             transferredIn.merge(transfer.toPlanId(), transfer.amount(), Integer::sum);
+            // 一批结转：来源是普通计划行（junior_id 为 null），转出量记在该行上
+            transferredOut.merge(transfer.fromPlanId(), transfer.amount(), Integer::sum);
+            // 二批结转：来源是父计划，但余额行按「高中×初中」拆分在名额行编号上，
+            // 转出量须逐明细归集到「名额行编号 × 初中」
+            if (transfer.details() != null && !transfer.details().isEmpty()) {
+                for (TransferBatchDetail d : transfer.details()) {
+                    long rowPlanId = d.getPlanId() != null ? d.getPlanId() : transfer.fromPlanId();
+                    transferredOutByJunior
+                            .computeIfAbsent(rowPlanId, k -> new HashMap<>())
+                            .merge(d.getJuniorId(), d.getAmount(), Integer::sum);
+                }
+            }
         }
         for (InMemoryStateWriter.BalanceRow row : writer.balances()) {
             int in = transferredIn.getOrDefault(row.planId(), 0);
-            // 口径与数据库一致（ST-2）：结转只更新「去向计划」的 transferred_in 与 remaining，
-            // 来源计划的余额保持历史值不动（转出量记在 transfer_log 流水里，R-H07 证据链）。
-            int expectedRemaining = row.initialQuota() + in - row.admittedCount();
+            // 转出量：二批行取该初中的明细合计，其余取整行合计
+            int out = row.juniorId() == null
+                    ? transferredOut.getOrDefault(row.planId(), 0)
+                    : transferredOutByJunior.getOrDefault(row.planId(), Map.of())
+                            .getOrDefault(row.juniorId(), 0);
+            // R-L04：初始名额＋转入−转出＝已录取人数＋剩余人数（转出项不可缺）
+            int expectedRemaining = row.initialQuota() + in - out - row.admittedCount();
             if (row.remaining() != expectedRemaining) {
                 violations.add("[R-L04] 名额守恒被破坏：planId=" + row.planId()
                         + (row.juniorId() == null ? "" : "，juniorId=" + row.juniorId())
                         + "，剩余=" + row.remaining()
                         + "，期望=初始 " + row.initialQuota() + " + 转入 " + in
+                        + " − 转出 " + out
                         + " − 已录取 " + row.admittedCount()
                         + " = " + expectedRemaining);
             }
             if (row.transferredIn() != in) {
                 violations.add("[R-L04/R-H06] 余额行转入数与结转流水不一致：planId=" + row.planId()
                         + "，余额行 transferredIn=" + row.transferredIn() + "，流水合计=" + in);
+            }
+            if (row.transferredOut() != out) {
+                violations.add("[R-L04/R-H07] 余额行转出数与结转流水不一致：planId=" + row.planId()
+                        + (row.juniorId() == null ? "" : "，juniorId=" + row.juniorId())
+                        + "，余额行 transferredOut=" + row.transferredOut() + "，流水合计=" + out);
             }
             if (row.remaining() < 0) {
                 violations.add("[R-L04/R-L02] 剩余名额为负：planId=" + row.planId()

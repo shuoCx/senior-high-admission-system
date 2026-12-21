@@ -160,6 +160,7 @@ CREATE TABLE `run_plan_balance` (
   `uk_junior` varchar(16) GENERATED ALWAYS AS (coalesce(`junior_id`,_utf8mb4'')) VIRTUAL COMMENT 'NULL 合并列，支撑唯一索引覆盖全批次',
   `initial_quota` smallint NOT NULL COMMENT '初始名额（运行开始时快照）',
   `transferred_in` smallint NOT NULL DEFAULT '0' COMMENT '转入数（仅三批，R-H06）',
+  `transferred_out` smallint NOT NULL DEFAULT '0' COMMENT '转出数（一/二批结转走的名额，R-L04 守恒式含此项）',
   `admitted_count` smallint NOT NULL DEFAULT '0' COMMENT '已录取数',
   `remaining` smallint NOT NULL COMMENT '计划余额',
   PRIMARY KEY (`id`),
@@ -170,7 +171,7 @@ CREATE TABLE `run_plan_balance` (
   CONSTRAINT `fk_balance_junior` FOREIGN KEY (`junior_id`) REFERENCES `junior_school` (`school_id`),
   CONSTRAINT `fk_balance_plan` FOREIGN KEY (`plan_id`) REFERENCES `admission_plan` (`plan_id`),
   CONSTRAINT `fk_balance_run` FOREIGN KEY (`run_id`) REFERENCES `simulation_run` (`run_id`),
-  CONSTRAINT `chk_consistency` CHECK ((`remaining` = ((`initial_quota` + `transferred_in`) - `admitted_count`))),
+  CONSTRAINT `chk_consistency` CHECK ((`remaining` = (((`initial_quota` + `transferred_in`) - `transferred_out`) - `admitted_count`))),
   CONSTRAINT `chk_no_over` CHECK ((`admitted_count` <= (`initial_quota` + `transferred_in`))),
   CONSTRAINT `chk_remaining_nonneg` CHECK ((`remaining` >= 0))
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='计划余额（按运行隔离）';
@@ -209,6 +210,7 @@ DROP TABLE IF EXISTS `transfer_detail`;
 CREATE TABLE `transfer_detail` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `transfer_id` bigint NOT NULL COMMENT '结转流水',
+  `plan_id` bigint DEFAULT NULL COMMENT '名额行编号（二批余额行定位用；NULL 表示余额行落在父计划上）',
   `junior_id` varchar(16) NOT NULL COMMENT '初中',
   `amount` smallint NOT NULL COMMENT '该初中剩余名额（汇总证据链）',
   PRIMARY KEY (`id`),

@@ -25,7 +25,7 @@
 | admit(cmd) | AdmitCmd{runId, studentId, planId, juniorId?, batch, choiceOrder, admitSeq, gradLevel, choiceRound, balanceAfter} | 每次录取 |
 | skip(cmd) | SkipCmd{runId, studentId, planId, juniorId?, batch, gradLevel, choiceRound, reason, balanceAfter, lastAdmittedInfo?} | 每次跳过 |
 | transfer(cmd) | TransferCmd{runId, fromPlanId, toPlanId, amount} | 第一批结束（一→三） |
-| transferBatch(cmd) | TransferBatchCmd{runId, fromPlanId, toPlanId, amount, details[{juniorId, amount}]} | 第二批结束（按初中汇总后） |
+| transferBatch(cmd) | TransferBatchCmd{runId, fromPlanId, toPlanId, amount, details[{planId?, juniorId, amount}]} | 第二批结束（按初中汇总后）。`details[].planId` 是名额行自己的编号（余额行落在这里），用于精确定位来源余额行；为空时回退用父计划号定位 |
 | finish(runId, summary) | RunSummary{admittedCount, unadmittedCount, …} | 运行结束 |
 
 ### 3. 语义条款与硬条款
@@ -46,8 +46,8 @@
 | initBalances | RunPlanBalance（批量 INSERT） | 每计划一行；二批每名额行一行（juniorId 非空） |
 | admit | RunPlanBalance 更新 + AdmissionResult + AdmissionLog | 同事务；Result 的 UNIQUE(run_id, student_id) 兜底 R-L01 |
 | skip | AdmissionLog | action=跳过，balance_after 为当时余额 |
-| transfer | TransferLog + RunPlanBalance(to 更新) | amount 累加 to 计划的 transferred_in 与 remaining |
-| transferBatch | TransferLog + TransferDetail + RunPlanBalance(to 更新) | 明细行按初中，汇总证据链 R-H03 |
+| transfer | TransferLog + RunPlanBalance（from/to 双侧更新） | to 侧 `transferred_in += amount`、`remaining += amount`；**from 侧 `transferred_out += amount`、`remaining -= amount`**（结转后来源余额归零，R-L04 守恒式含转出项） |
+| transferBatch | TransferLog + TransferDetail + RunPlanBalance（from/to 双侧更新） | 明细行按初中，汇总证据链 R-H03；明细带名额行编号（`planId`）用于定位来源余额行，from 侧逐明细更新 |
 | finish | SimulationRun 状态 + 统计生成 | 统计口径见规则清单 R-K01~K06 |
 
 ## 第二部分 REST API 契约（前端 ↔ 后端数据格式合同）
@@ -96,7 +96,7 @@
 | lastAdmittedChoiceOrder | 2 |
 | lastAdmittedScore | 710 |
 | lastAdmittedTieRank | 31 |
-| initialQuota / transferredIn / admittedCount / remaining | 2 / 12 / 98 / 0 |
+| initialQuota / transferredIn / transferredOut / admittedCount / remaining | 2 / 12 / 0 / 98 / 0 |
 
 #### 7.2 考生录取查询 GET /api/runs/1/students/S001
 
@@ -142,7 +142,7 @@ SC-11 全场零日志、SC-08 的 S01 在一批录取后其二/三批志愿无�
 | 响应 data 字段 | 示例值 |
 |---|---|
 | planId / schoolName / batch / category | 101 / 真光中学 / 3 / 3 |
-| initialQuota / transferredIn / admittedCount / remaining | 60 / 5 / 62 / 3 |
+| initialQuota / transferredIn / transferredOut / admittedCount / remaining | 60 / 5 / 0 / 62 / 3 |
 | admissions[{studentId, name, score, tieRank, choiceOrder, admitSeq}] | 录取名单（按 admitSeq 升序） |
 | earlierBatchAdmitted[{studentId, name, score, tieRank, earlierBatch, earlierSchoolName}] | **报考本计划但因「前批已录取」而退出**的考生（R-H01；按分数降序）。这类考生投档时被静默跳过、不写 skip 日志，故只能由服务端实时推导——用于回答「为何本计划没录到某高分考生」 |
 

@@ -806,6 +806,7 @@
     "schoolName" : "广州市第一中学",
     "initialQuota" : 1,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 1,
     "remaining" : 0,
     "admittedStudentIds" : [ "S03" ]
@@ -818,8 +819,9 @@
     "schoolName" : "广东实验中学",
     "initialQuota" : 1,
     "transferredIn" : 0,
+    "transferredOut" : 1,
     "admittedCount" : 0,
-    "remaining" : 1,
+    "remaining" : 0,
     "admittedStudentIds" : [ ]
   }, {
     "planId" : 1301,
@@ -830,6 +832,7 @@
     "schoolName" : "广州市第一中学",
     "initialQuota" : 3,
     "transferredIn" : 1,
+    "transferredOut" : 0,
     "admittedCount" : 4,
     "remaining" : 0,
     "admittedStudentIds" : [ "S06", "S10", "S12", "S14" ]
@@ -842,6 +845,7 @@
     "schoolName" : "广东实验中学",
     "initialQuota" : 2,
     "transferredIn" : 1,
+    "transferredOut" : 0,
     "admittedCount" : 3,
     "remaining" : 0,
     "admittedStudentIds" : [ "S11", "S15", "S16" ]
@@ -854,6 +858,7 @@
     "schoolName" : "广州市第七中学",
     "initialQuota" : 3,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 3,
     "remaining" : 0,
     "admittedStudentIds" : [ "S08", "S13", "S18" ]
@@ -866,6 +871,7 @@
     "schoolName" : "广州市培英中学",
     "initialQuota" : 3,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 1,
     "remaining" : 2,
     "admittedStudentIds" : [ "S17" ]
@@ -878,6 +884,7 @@
     "schoolName" : "广州市第一中学",
     "initialQuota" : 2,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 2,
     "remaining" : 0,
     "admittedStudentIds" : [ "S02", "S05" ]
@@ -890,8 +897,9 @@
     "schoolName" : "广州市第一中学",
     "initialQuota" : 2,
     "transferredIn" : 0,
+    "transferredOut" : 1,
     "admittedCount" : 1,
-    "remaining" : 1,
+    "remaining" : 0,
     "admittedStudentIds" : [ "S04" ]
   }, {
     "planId" : 1211,
@@ -902,6 +910,7 @@
     "schoolName" : "广东实验中学",
     "initialQuota" : 1,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 1,
     "remaining" : 0,
     "admittedStudentIds" : [ "S01" ]
@@ -914,6 +923,7 @@
     "schoolName" : "广东实验中学",
     "initialQuota" : 2,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 2,
     "remaining" : 0,
     "admittedStudentIds" : [ "S07", "S09" ]
@@ -928,6 +938,7 @@
     "toPlanId" : 1301,
     "amount" : 1,
     "details" : [ {
+      "planId" : 1202,
       "juniorId" : "J02",
       "amount" : 1
     } ]

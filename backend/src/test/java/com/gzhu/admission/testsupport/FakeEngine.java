@@ -267,6 +267,7 @@ public final class FakeEngine implements EngineUnderTest {
                     if (balance != null && balance.remaining() > 0) {
                         total += balance.remaining();
                         TransferBatchDetail detail = new TransferBatchDetail();
+                        detail.setPlanId(quotaRow.planId());
                         detail.setJuniorId(quotaRow.juniorId());
                         detail.setAmount(balance.remaining());
                         details.add(detail);

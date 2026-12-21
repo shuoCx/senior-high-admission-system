@@ -160,7 +160,7 @@ class SystemInvariantsTest {
         @SuppressWarnings("unchecked")
         java.util.Map<String, InMemoryStateWriter.BalanceRow> balances =
                 (java.util.Map<String, InMemoryStateWriter.BalanceRow>) balancesField.get(writer);
-        balances.put("1302|", new InMemoryStateWriter.BalanceRow(1302L, null, 2, 0, 5, 0));
+        balances.put("1302|", new InMemoryStateWriter.BalanceRow(1302L, null, 2, 0, 0, 5, 0));
 
         List<String> violations = invariants.checkNoOverQuota();
         assertTrue(violations.stream().anyMatch(v -> v.contains("R-L02") && v.contains("1302")),

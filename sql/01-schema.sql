@@ -140,13 +140,14 @@ CREATE TABLE IF NOT EXISTS `run_plan_balance` (
                               COMMENT 'NULL 合并列，支撑唯一索引覆盖全批次',
   `initial_quota`  SMALLINT    NOT NULL COMMENT '初始名额（运行开始时快照）',
   `transferred_in` SMALLINT    NOT NULL DEFAULT 0 COMMENT '转入数（仅三批，R-H06）',
+  `transferred_out` SMALLINT   NOT NULL DEFAULT 0 COMMENT '转出数（一/二批结转走的名额，R-L04 守恒式含此项）',
   `admitted_count` SMALLINT    NOT NULL DEFAULT 0 COMMENT '已录取数',
   `remaining`      SMALLINT    NOT NULL COMMENT '计划余额',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_balance_row` (`run_id`, `plan_id`, `uk_junior`),
   KEY `idx_balance_run` (`run_id`),
   CONSTRAINT `chk_consistency` CHECK
-    (`remaining` = `initial_quota` + `transferred_in` - `admitted_count`),
+    (`remaining` = `initial_quota` + `transferred_in` - `transferred_out` - `admitted_count`),
   CONSTRAINT `chk_no_over` CHECK
     (`admitted_count` <= `initial_quota` + `transferred_in`),
   CONSTRAINT `chk_remaining_nonneg` CHECK (`remaining` >= 0),
@@ -231,6 +232,7 @@ CREATE TABLE IF NOT EXISTS `transfer_log` (
 CREATE TABLE IF NOT EXISTS `transfer_detail` (
   `id`          BIGINT      NOT NULL AUTO_INCREMENT,
   `transfer_id` BIGINT      NOT NULL COMMENT '结转流水',
+  `plan_id`     BIGINT      NULL COMMENT '名额行编号（二批余额行定位用；NULL 表示余额行落在父计划上）',
   `junior_id`   VARCHAR(16) NOT NULL COMMENT '初中',
   `amount`      SMALLINT    NOT NULL COMMENT '该初中剩余名额（汇总证据链）',
   PRIMARY KEY (`id`),
