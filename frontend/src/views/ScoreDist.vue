@@ -1,18 +1,19 @@
 <template>
-  <el-alert
-  v-if="isMock"
-  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
-  type="warning"
-  show-icon
-  :closable="false"
-  style="margin-bottom: 16px;"
-/>
   <div class="score-dist">
+    <el-alert
+      v-if="isMock"
+      title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
+
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
         <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="999" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px;">
+          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
+          <span v-if="isMock" style="margin-left: 8px; color: #909399; font-size: 12px;">
             测试用：998=空态，997=错误态
           </span>
         </el-form-item>
@@ -20,10 +21,10 @@
           <el-select
             v-model="batch"
             disabled
-            placeholder="待后端支持按批次切分"
+            placeholder="暂不支持按批次切分"
             style="width: 220px;"
           >
-            <el-option label="当前后端仅返回整体分布" value="all" />
+            <el-option label="当前仅返回整体分布" value="all" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -33,8 +34,17 @@
     </el-card>
 
     <el-alert
+      v-if="isMock"
       title="说明：StatsController /score-distribution 当前只按 runId 返回整体 50 分档分布，未支持 batch 参数。按 #56 缺口反馈，暂展示总体分布，不自行造批次数据。"
       type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
+    <el-alert
+      v-else
+      title="当前版本仅展示总体分数分布，暂不支持按批次筛选。"
+      type="info"
       show-icon
       :closable="false"
       style="margin-bottom: 16px;"
@@ -53,7 +63,6 @@
         <span>分数分布直方图（已录取考生，50分一档）</span>
       </template>
 
-      <!-- 关键：用 v-show，不要用 v-if，保证 DOM 不被销毁 -->
       <div
         v-show="chartData.length > 0"
         ref="chartRef"
@@ -73,13 +82,14 @@ import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import request from '@/api/request'
 
-const runId = ref('999')
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
+
+const runId = ref(isMock ? '999' : '')
 const batch = ref('all')
 const loading = ref(false)
 const errorMsg = ref('')
 const chartData = ref([])
 const chartRef = ref(null)
-const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
 let chartInstance = null
 let resizeObserver = null
@@ -88,7 +98,6 @@ const initOrResizeChart = () => {
   if (!chartRef.value) return
   if (chartRef.value.clientWidth === 0) return
 
-  // 如果 ECharts 实例绑定的不是当前 DOM，先销毁旧实例
   if (chartInstance && chartInstance.getDom() !== chartRef.value) {
     chartInstance.dispose()
     chartInstance = null
@@ -125,7 +134,7 @@ const initOrResizeChart = () => {
         }
       ]
     },
-    true // notMerge=true，避免第二次查询残留旧数据
+    true
   )
 
   chartInstance.resize()
@@ -136,6 +145,19 @@ const renderChart = async () => {
   requestAnimationFrame(() => {
     initOrResizeChart()
   })
+}
+
+const initRunId = async () => {
+  if (isMock || runId.value) return
+  try {
+    const res = await request.get('/runs?page=1&size=20')
+    const list = res.data?.list || []
+    if (list.length > 0 && list[0].runId != null) {
+      runId.value = String(list[0].runId)
+    }
+  } catch (e) {
+    // 忽略，用户可手动输入
+  }
 }
 
 const fetchData = async () => {
@@ -168,8 +190,8 @@ const onResize = () => {
   if (chartInstance) chartInstance.resize()
 }
 
-onMounted(() => {
-  // 初始不自动加载，点击查询后才出图
+onMounted(async () => {
+  await initRunId()
   window.addEventListener('resize', onResize)
 
   if (chartRef.value) {

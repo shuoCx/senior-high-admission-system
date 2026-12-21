@@ -234,3 +234,15 @@ curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=reasons"
 
 > 若执行过程出现问题，请记录：操作系统与版本、JDK/Maven/Node/MySQL 版本、执行到哪一步、
 > 完整报错文本；这些信息会直接用来修复脚本与本文档。
+
+
+## 十、前端操作流程与真实联调说明（D 补充，W17）
+
+> 说明：G 主笔的第一至九节保留为部署基础；本节补充前端真实模式切换、操作流程与截图，并更新第七节中“前端四页仍用 mock”的旧状态。
+
+### 10.1 前端启动
+
+```powershell
+cd frontend
+npm install
+npm run dev
