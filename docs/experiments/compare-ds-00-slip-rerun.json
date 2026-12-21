@@ -1,0 +1,33 @@
+{
+  "code" : 0,
+  "message" : "ok",
+  "data" : {
+    "runA" : {
+      "runId" : 3,
+      "runNo" : "SLIP-DS00-BEFORE",
+      "label" : "滑档前",
+      "datasetId" : "DS-00",
+      "params" : {
+        "g1" : 712,
+        "delta" : 40,
+        "l" : 492
+      },
+      "dataVersion" : "docs/dataset/ds-00.json @ main-7173338"
+    },
+    "runB" : {
+      "runId" : 4,
+      "runNo" : "SLIP-DS00-AFTER",
+      "label" : "滑档后",
+      "datasetId" : "DS-00",
+      "params" : {
+        "g1" : 712,
+        "delta" : 40,
+        "l" : 492
+      },
+      "dataVersion" : "docs/experiments/data/ds-00-variant-conservative.json @ main-7173338"
+    },
+    "diffStudents" : [ ],
+    "unchangedCount" : 19,
+    "planDiff" : [ ]
+  }
+}

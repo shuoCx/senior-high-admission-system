@@ -1,0 +1,143 @@
+{
+  "runId" : 1,
+  "runNo" : "SLIP-SC02-BEFORE",
+  "label" : "滑档前",
+  "dataset" : "SC-02",
+  "dataFile" : "docs/dataset/scenes/sc-02.json",
+  "params" : {
+    "g1" : 712,
+    "delta" : 40,
+    "l" : 492
+  },
+  "summary" : {
+    "studentCount" : 3,
+    "admittedCount" : 2,
+    "unadmittedCount" : 1,
+    "transferCount" : 0
+  },
+  "invariants" : {
+    "passed" : true,
+    "report" : "五条系统不变量检查报告\r\n运行状态：已完成（finish 已调用）\r\n录取记录数：2　投档日志数：4　结转次数：0\r\n\r\n【① R-L01 每人最多录一次】 通过\r\n\r\n【② R-L02 不超有效名额】 通过\r\n\r\n【③ R-L03 录取记录对应有效志愿且满足资格与分数】 通过\r\n\r\n【④ R-L04 名额守恒】 通过\r\n\r\n【⑤ R-L05 汇总与明细一致】 通过\r\n"
+  },
+  "students" : [ {
+    "studentId" : "S01",
+    "name" : "张一诺",
+    "juniorId" : "J01",
+    "score" : 690,
+    "tieRank" : 1,
+    "admitted" : true,
+    "admission" : {
+      "planId" : 1301,
+      "schoolId" : 101,
+      "schoolName" : "广州市第一中学",
+      "category" : "统招",
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 1,
+      "admitSeq" : 1,
+      "juniorId" : null
+    },
+    "unadmittedReason" : null,
+    "trace" : [ {
+      "seq" : 1,
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 1,
+      "planId" : 1301,
+      "schoolId" : 101,
+      "schoolName" : "广州市第一中学",
+      "action" : "录取",
+      "reason" : null,
+      "balanceAfter" : 0
+    } ]
+  }, {
+    "studentId" : "S02",
+    "name" : "刘子谦",
+    "juniorId" : "J01",
+    "score" : 700,
+    "tieRank" : 1,
+    "admitted" : false,
+    "admission" : null,
+    "unadmittedReason" : "名额已满",
+    "trace" : [ {
+      "seq" : 3,
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 1,
+      "planId" : 1303,
+      "schoolId" : 103,
+      "schoolName" : "广州市第七中学",
+      "action" : "跳过",
+      "reason" : "名额已满",
+      "balanceAfter" : 0
+    }, {
+      "seq" : 4,
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 2,
+      "planId" : 1301,
+      "schoolId" : 101,
+      "schoolName" : "广州市第一中学",
+      "action" : "跳过",
+      "reason" : "名额已满",
+      "balanceAfter" : 0
+    } ]
+  }, {
+    "studentId" : "S03",
+    "name" : "黄嘉懿",
+    "juniorId" : "J02",
+    "score" : 705,
+    "tieRank" : 1,
+    "admitted" : true,
+    "admission" : {
+      "planId" : 1303,
+      "schoolId" : 103,
+      "schoolName" : "广州市第七中学",
+      "category" : "统招",
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 1,
+      "admitSeq" : 2,
+      "juniorId" : null
+    },
+    "unadmittedReason" : null,
+    "trace" : [ {
+      "seq" : 2,
+      "batch" : 3,
+      "gradLevel" : 2,
+      "choiceOrder" : 1,
+      "planId" : 1303,
+      "schoolId" : 103,
+      "schoolName" : "广州市第七中学",
+      "action" : "录取",
+      "reason" : null,
+      "balanceAfter" : 0
+    } ]
+  } ],
+  "plans" : [ {
+    "planId" : 1301,
+    "juniorId" : null,
+    "batch" : 3,
+    "category" : "统招",
+    "schoolId" : 101,
+    "schoolName" : "广州市第一中学",
+    "initialQuota" : 1,
+    "transferredIn" : 0,
+    "admittedCount" : 1,
+    "remaining" : 0,
+    "admittedStudentIds" : [ "S01" ]
+  }, {
+    "planId" : 1303,
+    "juniorId" : null,
+    "batch" : 3,
+    "category" : "统招",
+    "schoolId" : 103,
+    "schoolName" : "广州市第七中学",
+    "initialQuota" : 1,
+    "transferredIn" : 0,
+    "admittedCount" : 1,
+    "remaining" : 0,
+    "admittedStudentIds" : [ "S03" ]
+  } ],
+  "transfers" : [ ]
+}

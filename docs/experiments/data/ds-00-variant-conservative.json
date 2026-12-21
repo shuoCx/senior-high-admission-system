@@ -1,0 +1,688 @@
+{
+  "datasetId": "DS-00",
+  "title": "简化广州中考公办高中录取模拟 · E 小数据集（全流程基线）",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学",
+      "batches": [
+        1,
+        2,
+        3
+      ],
+      "totalPlan": 8
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学",
+      "batches": [
+        1,
+        2,
+        3
+      ],
+      "totalPlan": 6
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学",
+      "batches": [
+        3
+      ],
+      "totalPlan": 3
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学",
+      "batches": [
+        4
+      ],
+      "totalPlan": 3
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "陈晓晴",
+      "juniorId": "J01",
+      "score": 720,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "李思远",
+      "juniorId": "J01",
+      "score": 712,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S03",
+      "name": "王雨桐",
+      "juniorId": "J02",
+      "score": 711,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S04",
+      "name": "张一诺",
+      "juniorId": "J02",
+      "score": 700,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S05",
+      "name": "刘子谦",
+      "juniorId": "J01",
+      "score": 690,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S06",
+      "name": "黄嘉懿",
+      "juniorId": "J01",
+      "score": 672,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S07",
+      "name": "周语桐",
+      "juniorId": "J02",
+      "score": 671,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S08",
+      "name": "吴明轩",
+      "juniorId": "J01",
+      "score": 650,
+      "tieRank": 2
+    },
+    {
+      "studentId": "S09",
+      "name": "徐若琳",
+      "juniorId": "J02",
+      "score": 650,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S10",
+      "name": "孙浩然",
+      "juniorId": "J01",
+      "score": 632,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S11",
+      "name": "马诗涵",
+      "juniorId": "J02",
+      "score": 600,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S12",
+      "name": "朱可欣",
+      "juniorId": "J01",
+      "score": 592,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S13",
+      "name": "胡俊杰",
+      "juniorId": "J02",
+      "score": 560,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S14",
+      "name": "郭欣怡",
+      "juniorId": "J01",
+      "score": 520,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S15",
+      "name": "何嘉树",
+      "juniorId": "J02",
+      "score": 512,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S16",
+      "name": "高子豪",
+      "juniorId": "J01",
+      "score": 492,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S17",
+      "name": "林清越",
+      "juniorId": "J02",
+      "score": 500,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S18",
+      "name": "罗晓彤",
+      "juniorId": "J01",
+      "score": 500,
+      "tieRank": 2
+    },
+    {
+      "studentId": "S19",
+      "name": "梁彦博",
+      "juniorId": "J02",
+      "score": 470,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1101,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 101,
+      "controlLine": 700,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1102,
+      "batch": 1,
+      "category": "自招",
+      "schoolId": 102,
+      "controlLine": 700,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1200,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 0,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1201,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": "J01",
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1202,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": "J02",
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1210,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 102,
+      "controlLine": null,
+      "initialQuota": 0,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1211,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 102,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": "J01",
+      "parentPlanId": 1210
+    },
+    {
+      "planId": 1212,
+      "batch": 2,
+      "category": "名额分配",
+      "schoolId": 102,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": "J02",
+      "parentPlanId": 1210
+    },
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 3,
+      "juniorId": null,
+      "parentPlanId": 1200
+    },
+    {
+      "planId": 1302,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 102,
+      "controlLine": null,
+      "initialQuota": 2,
+      "juniorId": null,
+      "parentPlanId": 1210
+    },
+    {
+      "planId": 1303,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 103,
+      "controlLine": null,
+      "initialQuota": 3,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1404,
+      "batch": 4,
+      "category": "统招",
+      "schoolId": 104,
+      "controlLine": null,
+      "initialQuota": 3,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S03",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S04",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S05",
+      "batch": 1,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S01",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S01",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S04",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S04",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S05",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S05",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S06",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S07",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S08",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S08",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S09",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S10",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S11",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S12",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S12",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S13",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S14",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S15",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S16",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S16",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S18",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S18",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S06",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S06",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S08",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S08",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S10",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S11",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S11",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S11",
+      "batch": 3,
+      "order": 3,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S12",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S12",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S13",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S13",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S14",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S14",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S14",
+      "batch": 3,
+      "order": 3,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S15",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S15",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S16",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S16",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S16",
+      "batch": 3,
+      "order": 3,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S18",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S18",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S17",
+      "batch": 4,
+      "order": 1,
+      "schoolId": 104
+    },
+    {
+      "studentId": "S19",
+      "batch": 2,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S19",
+      "batch": 2,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S19",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S19",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 102
+    },
+    {
+      "studentId": "S19",
+      "batch": 3,
+      "order": 3,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S19",
+      "batch": 4,
+      "order": 1,
+      "schoolId": 104
+    }
+  ],
+  "qualifications": [
+    {
+      "studentId": "S03",
+      "schoolId": 101,
+      "examRank": 1
+    },
+    {
+      "studentId": "S02",
+      "schoolId": 101,
+      "examRank": 2
+    },
+    {
+      "studentId": "S04",
+      "schoolId": 101,
+      "examRank": 3
+    },
+    {
+      "studentId": "S05",
+      "schoolId": 102,
+      "examRank": 1
+    }
+  ]
+}
