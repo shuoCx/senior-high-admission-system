@@ -54,13 +54,19 @@
         </template>
         <template v-else>
           <el-descriptions-item label="落选原因" :span="3">
-            <span style="color: #f56c6c;">{{ result.unadmittedReason || '未提供' }}</span>
+            <span style="color: #f56c6c;">{{ result.unadmittedReason || '无' }}</span>
           </el-descriptions-item>
         </template>
       </el-descriptions>
 
       <h3 style="margin-top: 24px;">逐轮投档记录（落选解释链）</h3>
-      <el-table :data="result.trace || []" border style="width: 100%" size="small">
+      <el-table
+      :data="result.trace || []"
+      border
+      style="width: 100%"
+      size="small"
+      empty-text="暂无逐轮投档日志"
+      >
         <el-table-column prop="batch" label="批次" width="70" />
         <el-table-column prop="gradLevel" label="梯度" width="70" />
         <el-table-column prop="choiceRound" label="志愿轮次" width="90" />

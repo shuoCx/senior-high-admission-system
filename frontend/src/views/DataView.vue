@@ -1,6 +1,14 @@
 <template>
   <div class="data-view">
     <h2>数据管理</h2>
+    <el-alert
+    v-if="isMock"
+    title="当前为 mock 演示数据，真实接口待联调"
+    type="warning"
+    show-icon
+    :closable="false"
+    style="margin-bottom: 16px;"
+    />
     <el-tabs v-model="activeTab" type="border-card">
       
       <!-- 1. 学生管理 -->
@@ -73,6 +81,7 @@ import { mockData } from '@/mock/index.js'
 
 const activeTab = ref('students')
 const data = ref(mockData) // 直接赋值给响应式变量
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 </script>
 
 <style scoped>

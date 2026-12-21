@@ -1,7 +1,14 @@
 <template>
   <div class="experiment-view">
     <h2>对照实验 (滑档分析)</h2>
-
+    <el-alert
+    v-if="isMock"
+    title="当前为 mock 演示数据，真实接口待联调"
+    type="warning"
+    show-icon
+    :closable="false"
+    style="margin-bottom: 16px;"
+    />
     <el-row :gutter="20" style="margin-bottom: 20px;">
       <el-col :span="12">
         <el-card shadow="hover" header="Run A (基准)">
@@ -57,6 +64,7 @@ import { ref } from 'vue'
 import { mockCompareResult } from '@/mock/index.js'
 
 const compareData = ref(mockCompareResult)
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 </script>
 
 <style scoped>
