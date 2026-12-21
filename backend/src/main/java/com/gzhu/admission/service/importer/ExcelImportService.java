@@ -9,6 +9,7 @@ import com.gzhu.admission.entity.AdmissionQualification;
 import com.gzhu.admission.entity.Application;
 import com.gzhu.admission.entity.HighSchool;
 import com.gzhu.admission.entity.JuniorSchool;
+import com.gzhu.admission.entity.QuotaAllocation;
 import com.gzhu.admission.entity.Student;
 import com.gzhu.admission.exception.BizException;
 import com.gzhu.admission.mapper.AdmissionPlanMapper;
@@ -16,7 +17,9 @@ import com.gzhu.admission.mapper.AdmissionQualificationMapper;
 import com.gzhu.admission.mapper.ApplicationMapper;
 import com.gzhu.admission.mapper.HighSchoolMapper;
 import com.gzhu.admission.mapper.JuniorSchoolMapper;
+import com.gzhu.admission.mapper.QuotaAllocationMapper;
 import com.gzhu.admission.mapper.StudentMapper;
+import com.gzhu.admission.service.SnapshotGuard;
 import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ss.usermodel.Cell;
@@ -25,7 +28,9 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -41,10 +46,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Excel 导入解析与校验（P0-6 骨架 + P1-2 五类业务异常）。
+ * Excel 导入：解析、校验并落库（P0-6 骨架 + P1-2 五类业务异常 + 导入落库）。
  *
  * <p>校验顺序：表头 → 行级格式 → 业务规则。一次性返回全部错误（行号 + 字段 + 原因 + 业务码），
- * 不遇到第一个错误就中断；通过校验的行只计入 successCount，本阶段不落库。</p>
+ * 不遇到第一个错误就中断。存在任何错误时整文件拒绝、不写入任何数据（successCount=0）；
+ * 全部通过后在同一事务内写入对应静态表，successCount 为实际落库行数。</p>
  *
  * <p>五类业务异常（R-I01~R-I05）：重复考生 1001、非法分数 1002、重复志愿 1003、
  * 无效计划 1004、重复同分序号 1005。</p>
@@ -61,7 +67,7 @@ public class ExcelImportService {
     /** 招生计划第 2 个工作表的列定义 */
     private static final List<ColDef> QUOTA_SCHEMA = List.of(
             text("junior_id"),
-            intRange("allocated_quota", null, null));
+            intRange("allocated_quota", 0, null));
 
     /** 各批次志愿序号上限（R-D01） */
     private static final Map<Integer, Integer> CHOICE_LIMIT = Map.of(1, 1, 2, 3, 3, 6, 4, 6);
@@ -70,21 +76,27 @@ public class ExcelImportService {
     private final HighSchoolMapper highSchoolMapper;
     private final JuniorSchoolMapper juniorSchoolMapper;
     private final AdmissionPlanMapper admissionPlanMapper;
+    private final QuotaAllocationMapper quotaAllocationMapper;
     private final ApplicationMapper applicationMapper;
     private final AdmissionQualificationMapper admissionQualificationMapper;
+    private final SnapshotGuard snapshotGuard;
 
     public ExcelImportService(StudentMapper studentMapper,
                               HighSchoolMapper highSchoolMapper,
                               JuniorSchoolMapper juniorSchoolMapper,
                               AdmissionPlanMapper admissionPlanMapper,
+                              QuotaAllocationMapper quotaAllocationMapper,
                               ApplicationMapper applicationMapper,
-                              AdmissionQualificationMapper admissionQualificationMapper) {
+                              AdmissionQualificationMapper admissionQualificationMapper,
+                              SnapshotGuard snapshotGuard) {
         this.studentMapper = studentMapper;
         this.highSchoolMapper = highSchoolMapper;
         this.juniorSchoolMapper = juniorSchoolMapper;
         this.admissionPlanMapper = admissionPlanMapper;
+        this.quotaAllocationMapper = quotaAllocationMapper;
         this.applicationMapper = applicationMapper;
         this.admissionQualificationMapper = admissionQualificationMapper;
+        this.snapshotGuard = snapshotGuard;
     }
 
     static {
@@ -102,10 +114,10 @@ public class ExcelImportService {
                 text("school_id"), text("name"), intRange("year", null, null)));
         SCHEMAS.put("students", List.of(
                 text("student_id"), text("name"), text("junior_id"),
-                decRange("total_score", 0, 750), intRange("tie_rank", 1, null)));
+                intRange("total_score", 0, 750), intRange("tie_rank", 1, null)));
         SCHEMAS.put("plans", List.of(
                 text("high_school_id"), intRange("batch", 1, 4), intRange("category", 1, 3),
-                intRange("initial_quota", null, null), decRange("control_line", null, null)));
+                intRange("initial_quota", null, null), optionalDecRange("control_line")));
         SCHEMAS.put("qualifications", List.of(
                 text("student_id"), text("high_school_id"),
                 intRange("qualified", null, null), intRange("exam_rank", null, null)));
@@ -120,6 +132,7 @@ public class ExcelImportService {
      * @param entity 实体键：schools-high / schools-junior / students / plans / qualifications / choices
      * @param file   上传文件（仅支持 .xlsx）
      */
+    @Transactional(rollbackFor = Exception.class)
     public ImportResultDTO importFile(String entity, MultipartFile file) {
         List<String> expectedHeaders = HEADERS.get(entity);
         if (expectedHeaders == null) {
@@ -132,6 +145,7 @@ public class ExcelImportService {
         if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
             throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
         }
+        snapshotGuard.assertEditable();
 
         try (InputStream in = file.getInputStream(); Workbook workbook = WorkbookFactory.create(in)) {
             if (workbook.getNumberOfSheets() == 0) {
@@ -141,15 +155,25 @@ public class ExcelImportService {
             DataFormatter formatter = new DataFormatter();
             Sheet sheet = workbook.getSheetAt(0);
             if (!validateHeader(sheet, expectedHeaders, formatter, errors)) {
-                return buildResult(List.of(), errors);
+                return buildResult(0, errors);
             }
             ParseOutcome outcome = validateRows(sheet, SCHEMAS.get(entity), formatter, entity, expectedHeaders);
             errors.addAll(outcome.errors);
             businessValidate(entity, outcome.validRows, errors);
+            List<RowData> quotaRows = List.of();
             if ("plans".equals(entity)) {
-                validateQuotaSheet(workbook, formatter, errors);
+                quotaRows = validateQuotaSheet(workbook, formatter, errors);
+                validateQuotaBinding(outcome.validRows, quotaRows, errors);
             }
-            return buildResult(outcome.validRows, errors);
+            if (!errors.isEmpty()) {
+                return buildResult(0, errors);
+            }
+            try {
+                persist(entity, outcome.validRows, quotaRows);
+            } catch (DataIntegrityViolationException e) {
+                throw new BizException(ErrorCode.BAD_REQUEST, "导入数据与库中约束冲突，整批已回滚");
+            }
+            return buildResult(outcome.validRows.size(), errors);
         } catch (BizException e) {
             throw e;
         } catch (IOException | UnsupportedFileFormatException | EncryptedDocumentException e) {
@@ -157,22 +181,94 @@ public class ExcelImportService {
         }
     }
 
-    private ImportResultDTO buildResult(List<RowData> rows, List<RowErrorDTO> errors) {
-        Set<Integer> badRows = new HashSet<>();
-        for (RowErrorDTO error : errors) {
-            badRows.add(error.getRow());
-        }
-        int success = 0;
-        for (RowData row : rows) {
-            if (!badRows.contains(row.row())) {
-                success++;
-            }
-        }
+    private ImportResultDTO buildResult(int successCount, List<RowErrorDTO> errors) {
         ImportResultDTO result = new ImportResultDTO();
-        result.setSuccessCount(success);
+        result.setSuccessCount(successCount);
         result.setErrors(errors);
         result.setErrorCount(errors.size());
         return result;
+    }
+
+    /** 校验全部通过后在同一事务内写入对应的静态表。 */
+    private void persist(String entity, List<RowData> rows, List<RowData> quotaRows) {
+        switch (entity) {
+            case "schools-high" -> {
+                for (RowData row : rows) {
+                    HighSchool entityRow = new HighSchool();
+                    entityRow.setSchoolId(row.text("school_id"));
+                    entityRow.setName(row.text("name"));
+                    entityRow.setGradeType(row.intValue("grade_type"));
+                    entityRow.setRecruitBatch(row.intValue("recruit_batch"));
+                    entityRow.setYear(row.intValue("year"));
+                    highSchoolMapper.insert(entityRow);
+                }
+            }
+            case "schools-junior" -> {
+                for (RowData row : rows) {
+                    JuniorSchool entityRow = new JuniorSchool();
+                    entityRow.setSchoolId(row.text("school_id"));
+                    entityRow.setName(row.text("name"));
+                    entityRow.setYear(row.intValue("year"));
+                    juniorSchoolMapper.insert(entityRow);
+                }
+            }
+            case "students" -> {
+                for (RowData row : rows) {
+                    Student entityRow = new Student();
+                    entityRow.setStudentId(row.longValue("student_id"));
+                    entityRow.setName(row.text("name"));
+                    entityRow.setJuniorId(row.text("junior_id"));
+                    entityRow.setTotalScore(row.intValue("total_score"));
+                    entityRow.setTieRank(row.intValue("tie_rank"));
+                    studentMapper.insert(entityRow);
+                }
+            }
+            case "plans" -> {
+                for (RowData row : rows) {
+                    HighSchool high = highSchoolMapper.selectById(row.text("high_school_id"));
+                    AdmissionPlan entityRow = new AdmissionPlan();
+                    entityRow.setYear(high == null ? null : high.getYear());
+                    entityRow.setHighSchoolId(row.text("high_school_id"));
+                    entityRow.setBatch(row.intValue("batch"));
+                    entityRow.setCategory(row.intValue("category"));
+                    entityRow.setInitialQuota(row.intValue("initial_quota"));
+                    entityRow.setControlLine(row.intValue("control_line"));
+                    admissionPlanMapper.insert(entityRow);
+                    for (RowData quotaRow : quotaRows) {
+                        QuotaAllocation allocation = new QuotaAllocation();
+                        allocation.setPlanId(entityRow.getPlanId());
+                        allocation.setJuniorId(quotaRow.text("junior_id"));
+                        allocation.setAllocatedQuota(quotaRow.intValue("allocated_quota"));
+                        quotaAllocationMapper.insert(allocation);
+                    }
+                }
+            }
+            case "qualifications" -> {
+                for (RowData row : rows) {
+                    AdmissionQualification entityRow = new AdmissionQualification();
+                    entityRow.setStudentId(row.longValue("student_id"));
+                    entityRow.setHighSchoolId(row.text("high_school_id"));
+                    Integer qualified = row.intValue("qualified");
+                    entityRow.setQualified(qualified == null ? 1 : qualified);
+                    entityRow.setExamRank(row.intValue("exam_rank"));
+                    admissionQualificationMapper.insert(entityRow);
+                }
+            }
+            case "choices" -> {
+                for (RowData row : rows) {
+                    HighSchool high = highSchoolMapper.selectById(row.text("target_school_id"));
+                    Application entityRow = new Application();
+                    entityRow.setYear(high == null ? null : high.getYear());
+                    entityRow.setStudentId(row.longValue("student_id"));
+                    entityRow.setBatch(row.intValue("batch"));
+                    entityRow.setChoiceOrder(row.intValue("choice_order"));
+                    entityRow.setTargetSchoolId(row.text("target_school_id"));
+                    applicationMapper.insert(entityRow);
+                }
+            }
+            default -> {
+            }
+        }
     }
 
     /** 校验表头缺列/顺序；不通过时把缺失列写入 errors。 */
@@ -302,7 +398,7 @@ public class ExcelImportService {
         }
     }
 
-    /** 考生：重复考生 1001、重复同分序号 1005、初中不存在。 */
+    /** 考生：重复考生 1001、重复同分序号 1005、初中不存在、编号必须为正整数。 */
     private void validateStudents(List<RowData> rows, List<RowErrorDTO> errors) {
         Set<String> seenIds = new HashSet<>();
         Map<String, Integer> tieSeen = new HashMap<>();
@@ -312,9 +408,13 @@ public class ExcelImportService {
             if (!seenIds.add(rawId)) {
                 errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_STUDENT, row.row(), "student_id",
                         "文件内考生编号重复：" + rawId));
-            } else if (studentId != null && studentMapper.selectById(studentId) != null) {
+            } else if (studentId != null && studentId > 0 && studentMapper.selectById(studentId) != null) {
                 errors.add(new RowErrorDTO(ErrorCode.DUPLICATE_STUDENT, row.row(), "student_id",
                         "考生编号已存在：" + rawId));
+            }
+            if (studentId == null || studentId <= 0) {
+                errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "student_id",
+                        "考生编号必须为正整数：" + rawId));
             }
 
             String rawJunior = row.text("junior_id");
@@ -511,14 +611,14 @@ public class ExcelImportService {
         return null;
     }
 
-    /** 招生计划可选的 quota 工作表：表头 junior_id, allocated_quota。 */
-    private void validateQuotaSheet(Workbook workbook, DataFormatter formatter, List<RowErrorDTO> errors) {
+    /** 招生计划可选的 quota 工作表：表头 junior_id, allocated_quota；返回通过格式校验的名额行。 */
+    private List<RowData> validateQuotaSheet(Workbook workbook, DataFormatter formatter, List<RowErrorDTO> errors) {
         Sheet quota = workbook.getSheet("quota");
         if (quota == null) {
-            return;
+            return List.of();
         }
         if (!validateHeader(quota, List.of("junior_id", "allocated_quota"), formatter, errors)) {
-            return;
+            return List.of();
         }
         ParseOutcome outcome = validateRows(quota, QUOTA_SCHEMA, formatter, "plans",
                 List.of("junior_id", "allocated_quota"));
@@ -533,6 +633,25 @@ public class ExcelImportService {
                 errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, row.row(), "junior_id",
                         "初中不存在：" + juniorId));
             }
+        }
+        return outcome.validRows;
+    }
+
+    /** quota 工作表只描述单条第二批计划的名额分配，需与主表唯一一条第二批计划配对。 */
+    private void validateQuotaBinding(List<RowData> planRows, List<RowData> quotaRows,
+                                      List<RowErrorDTO> errors) {
+        if (quotaRows.isEmpty()) {
+            return;
+        }
+        if (planRows.size() != 1) {
+            errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, 2, "high_school_id",
+                    "quota 工作表仅支持配合单条招生计划导入"));
+            return;
+        }
+        Integer batch = planRows.get(0).intValue("batch");
+        if (batch == null || batch != 2) {
+            errors.add(new RowErrorDTO(ErrorCode.BAD_REQUEST, planRows.get(0).row(), "batch",
+                    "quota 名额分配表仅适用于第二批计划"));
         }
     }
 
@@ -628,6 +747,10 @@ public class ExcelImportService {
 
     private static ColDef decRange(String header, Integer min, Integer max) {
         return new ColDef(header, true, Kind.DECIMAL, toDecimal(min), toDecimal(max));
+    }
+
+    private static ColDef optionalDecRange(String header) {
+        return new ColDef(header, false, Kind.DECIMAL, null, null);
     }
 
     private static BigDecimal toDecimal(Integer value) {
