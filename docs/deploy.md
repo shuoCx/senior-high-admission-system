@@ -246,3 +246,93 @@ curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=reasons"
 cd frontend
 npm install
 npm run dev
+```
+
+前端默认端口 `5173`，`/api` 请求由 Vite 代理转发到后端 `8080`（避免开发期跨域）。
+代理目标可用环境变量切换，见 10.2 节。
+
+### 10.2 切换到 15 万大库运行（A 补充，2026-12-21）
+
+> 前端代理目标已改为可由环境变量控制，**切换小库 / 大库不需要改任何前端业务代码**，只需复制一个 env 文件并重启 Vite。
+
+#### 10.2.1 准备大库（只需做一次）
+
+```powershell
+$env:MYSQL_PWD = "你的密码"
+
+# 1) 建独立大库（与演示小库 admission_db 完全隔离）
+mysql -uroot -e "CREATE DATABASE IF NOT EXISTS admission_db_large CHARACTER SET utf8mb4;"
+
+# 2) 导入表结构（13 张表）
+Get-Content sql/01-schema.sql -Raw -Encoding UTF8 |
+  ForEach-Object { $_ -replace 'admission_db','admission_db_large' } |
+  mysql -uroot
+
+# 3) 导入初始数据
+Get-Content sql/02-init-data.sql -Raw -Encoding UTF8 |
+  ForEach-Object { $_ -replace 'USE admission_db;','USE admission_db_large;' } |
+  mysql -uroot
+
+# 4) 导入 15 万数据（约 40 秒；文件由 5.2 节生成器产出）
+Get-Content sql/03-sample-data-large.sql -Raw -Encoding UTF8 |
+  ForEach-Object { $_ -replace 'USE admission_db;','USE admission_db_large;' } |
+  mysql -uroot --default-character-set=utf8mb4
+```
+
+**A 实测（2026-12-21 本机）**：第 4 步导入耗时 **40 秒**；落库后行数
+student 150000 / application 1305301 / junior_school 500 / high_school 150 /
+admission_plan 350 / quota_allocation 50000 / admission_qualification 6000，
+与 `docs/performance/15w-benchmark.md` §二 记录**逐项一致**。
+
+#### 10.2.2 用大库启动后端（端口 8081，与小库 8080 并存）
+
+```powershell
+cd backend
+$env:DB_PASSWORD = "你的密码"          # application-large.yml 从环境变量取密码
+mvn -o spring-boot:run `
+  -Dspring-boot.run.profiles=dev,local,large `
+  -Dspring-boot.run.arguments=--server.port=8081
+```
+
+`application-large.yml` 的 URL 指向 `admission_db_large`，密码走 `DB_PASSWORD`
+环境变量（不落库、不进仓库）。
+
+#### 10.2.3 切前端代理指向大库
+
+```powershell
+cd frontend
+copy .env.large .env.local    # 把代理目标改为 http://localhost:8081
+npm run dev                  # 必须重启 Vite，env 与 vite.config.js 才会重新加载
+```
+
+验证代理是否已切换：
+
+```powershell
+curl http://localhost:5173/api/runs?page=1&size=5
+```
+
+- 返回 `total: 0` → 代理已指向**大库**（大库刚建好时没有运行记录）
+- 返回 `total: 7` → 仍指向**小库**，说明 `.env.local` 没生效或 Vite 没重启
+
+#### 10.2.4 切回小库
+
+```powershell
+cd frontend
+copy .env.local.default .env.local
+npm run dev
+```
+
+#### 10.2.5 两库对照
+
+| 项 | 演示小库 | 15 万大库 |
+|---|---|---|
+| 库名 | `admission_db` | `admission_db_large` |
+| 后端端口 | 8080 | 8081 |
+| 高中数 | 4 | **150** |
+| 招生计划 | 8 | **350** |
+| 考生数 | 20 | **150000** |
+| 志愿数 | 85 | **1305301** |
+| 一次投档耗时 | 秒级 | **约 595 秒（9.9 分钟）** |
+| 用途 | 答辩演示、截图、快速验证 | 规模实测、性能基准 |
+
+> **答辩建议**：现场演示用**小库**（秒级出结果，零超时风险）；15 万大库用于**说明规模与性能**，提前跑好、需要时直接展示结果，不要现场触发投档。
