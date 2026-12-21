@@ -16,10 +16,20 @@
         <el-form-item label="数据版本 (dataVersion)">
           <el-input v-model="dataVersion" style="width: 150px;" placeholder="如: 1" />
         </el-form-item>
+        <el-form-item label="第一梯度线 G1">
+          <el-input v-model="g1" style="width: 110px;" placeholder="712" />
+        </el-form-item>
+        <el-form-item label="梯度间隔 Δ">
+          <el-input v-model="delta" style="width: 110px;" placeholder="40" />
+        </el-form-item>
+        <el-form-item label="最低控制线 L">
+          <el-input v-model="minLine" style="width: 110px;" placeholder="492" />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="startRun(false)" :loading="loading">发起投档</el-button>
         </el-form-item>
-        <el-form-item>
+        <!-- 模拟错误 1003 只在 mock 模式有意义：真实后端不认识 triggerError 参数 -->
+        <el-form-item v-if="isMock">
           <el-button type="danger" plain @click="startRun(true)">模拟错误 1003</el-button>
         </el-form-item>
       </el-form>
@@ -37,8 +47,16 @@
         <el-descriptions-item label="状态">{{ statusText }}</el-descriptions-item>
         <el-descriptions-item label="已录取人数">{{ display(runData.admittedCount) }}</el-descriptions-item>
         <el-descriptions-item label="日志条数">{{ display(runData.logCount) }}</el-descriptions-item>
+        <el-descriptions-item label="当前批次">{{ batchText }}</el-descriptions-item>
+        <el-descriptions-item label="当前轮次">{{ roundText }}</el-descriptions-item>
+        <el-descriptions-item label="进度">{{ progressText }}</el-descriptions-item>
       </el-descriptions>
-      <!-- 后端 RunDetailDTO 暂无 progressPercent / currentBatch / currentRound，前端不显示假值 -->
+      <el-progress
+        v-if="runData.progressPercent !== null && runData.progressPercent !== undefined"
+        :percentage="runData.progressPercent"
+        :status="isFailed ? 'exception' : (isDone ? 'success' : undefined)"
+        style="margin-top: 12px;"
+      />
     </el-card>
 
     <div v-if="isDone">
@@ -96,13 +114,19 @@ import { ElMessage } from 'element-plus'
 const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
 const dataVersion = ref('1')
+const g1 = ref('712')
+const delta = ref('40')
+const minLine = ref('492')
 const loading = ref(false)
 const runId = ref(null)
 
 const runData = ref({
   status: 1,
   admittedCount: null,
-  logCount: null
+  logCount: null,
+  currentBatch: null,
+  currentRound: null,
+  progressPercent: null
 })
 
 const balances = ref([])
@@ -129,6 +153,22 @@ const statusTagType = computed(() => {
 
 const display = (v) => (v === null || v === undefined ? '无' : v)
 
+// 进度字段来自后端 RunDetailDTO（由投档日志真实推导），后端未返回时显示「无」而非假值
+const batchText = computed(() => {
+  const b = runData.value.currentBatch
+  return b === null || b === undefined ? '无' : `第 ${b} 批`
+})
+
+const roundText = computed(() => {
+  const r = runData.value.currentRound
+  return r === null || r === undefined ? '无' : `第 ${r} 轮`
+})
+
+const progressText = computed(() => {
+  const p = runData.value.progressPercent
+  return p === null || p === undefined ? '无' : `${p}%`
+})
+
 const formatRate = (rate) => {
   if (rate === null || rate === undefined) return '无'
   return `${(Number(rate) * 100).toFixed(1)}%`
@@ -144,13 +184,20 @@ const startRun = async (triggerError = false) => {
   try {
     const res = await request.post('/runs', {
       dataVersion: Number(dataVersion.value),
-      g1: 712,
-      delta: 40,
-      l: 492,
+      g1: Number(g1.value),
+      delta: Number(delta.value),
+      l: Number(minLine.value),
       triggerError
     })
     runId.value = res.data.runId
-    runData.value = { status: 1, admittedCount: null, logCount: null }
+    runData.value = {
+      status: 1,
+      admittedCount: null,
+      logCount: null,
+      currentBatch: null,
+      currentRound: null,
+      progressPercent: null
+    }
     ElMessage.success('投档任务已发起！')
     startPolling()
   } catch (e) {
