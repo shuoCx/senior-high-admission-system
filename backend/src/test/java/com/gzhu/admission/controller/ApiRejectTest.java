@@ -5,14 +5,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gzhu.admission.common.ErrorCode;
 import com.gzhu.admission.dto.ChoiceDTO;
 import com.gzhu.admission.dto.StudentDTO;
+import com.gzhu.admission.entity.AdmissionPlan;
+import com.gzhu.admission.entity.Application;
+import com.gzhu.admission.entity.Student;
 import com.gzhu.admission.exception.BizException;
 import com.gzhu.admission.exception.GlobalExceptionHandler;
+import com.gzhu.admission.mapper.AdmissionLogMapper;
+import com.gzhu.admission.mapper.AdmissionPlanMapper;
+import com.gzhu.admission.mapper.AdmissionQualificationMapper;
+import com.gzhu.admission.mapper.AdmissionResultMapper;
 import com.gzhu.admission.mapper.ApplicationMapper;
 import com.gzhu.admission.mapper.HighSchoolMapper;
+import com.gzhu.admission.mapper.QuotaAllocationMapper;
+import com.gzhu.admission.mapper.SimulationRunMapper;
 import com.gzhu.admission.mapper.StudentMapper;
 import com.gzhu.admission.service.ChoiceService;
+import com.gzhu.admission.service.RunExecutionService;
+import com.gzhu.admission.service.RunQueryService;
 import com.gzhu.admission.service.SnapshotGuard;
 import com.gzhu.admission.service.StudentService;
+import com.gzhu.admission.statewriter.StateWriter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +36,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,37 +52,39 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Issue #55「异常输入测试全覆盖」：API 拒绝测试（F · 测试②）。
  *
+ * <p><b>事实基准：main @ 6102749（2026-12-21 晚）</b>。PR #77 已把
+ * {@code POST /api/runs} 与 {@code GET /api/runs/{idA}/compare/{idB}} 合入 main：
+ * {@code RunController} 现在有 {@code POST}（{@code RunExecutionService.execute}）与 GET 列表/详情。</p>
+ *
  * <p><b>为什么是「独立 MockMvc」而不是 {@code @SpringBootTest + @MockBean + @Sql}：</b>
- * 执行环境没有 MySQL 服务（{@code mysql} 不在 PATH、无服务），应用启动即尝试建数据源
- * （{@code application-dev.yml} 指向 localhost:3306），无法在金盘/评审机稳定跑真实库测试。
- * 因此本测试用 {@link MockMvcBuilders#standaloneSetup} 装配<b>真实的 Controller + 真实 Bean
- * Validation + 真实的 GlobalExceptionHandler</b>：请求走真实的 Spring MVC 寻址、JSON 反序列化、
- * {@code @Valid} 校验与异常→统一响应体的映射；Service 层以 Mockito 替代（模拟其契约语义：
- * 抛 {@link BizException} 带错误码；参数类校验则让<b>真实 Service</b>在 mock mapper 上跑）。
- * 测试数据全部在方法内现场构造，不依赖任何手工 INSERT 的数据库残留。</p>
+ * 执行环境没有 MySQL 服务（{@code mysql} 不在 PATH、无服务），应用启动即尝试建数据源，
+ * 无法稳定跑真实库测试。因此本测试用 {@link MockMvcBuilders#standaloneSetup} 装配
+ * <b>真实的 Controller + 真实 Bean Validation + 真实的 GlobalExceptionHandler</b>：
+ * 请求走真实的 Spring MVC 寻址、JSON 反序列化、{@code @Valid} 校验与异常→统一响应体的映射；
+ * Service 层以 Mockito 替代（模拟其契约语义：抛 {@link BizException} 带错误码，或让
+ * <b>真实 Service</b>在 mock mapper 上跑）。测试数据全部在方法内现场构造，不依赖手写 INSERT。</p>
  *
- * <p><b>重要：契约现状（2026-12-21 main @ 68c2434）与 #55 任务文的口径不一致</b>：
+ * <p><b>口径说明（契约 §5 实际 ErrorCode 与 #55 任务文举例不一致）：</b>
  * <ul>
- *   <li>{@code 1001} 实际 = 重复考生（非「data_version 不存在」）；</li>
- *   <li>{@code 1002} 实际 = 非法分数（非「考生号不存在」）；</li>
- *   <li>{@code 1003} 实际 = 重复志愿（非「重复发起 run」）；</li>
- *   <li>{@code 1004} 实际 = 无效计划（与任务文「志愿指向不存在高中」可对应）；</li>
- *   <li>{@code 1005} 实际 = 重复同分序号（非「志愿序号越界」，越界实际返回 1003）；</li>
+ *   <li>{@code 1001} 实际 = 重复考生；{@code 1002} = 非法分数；{@code 1003} = 重复志愿
+ *       （含志愿序号超上限/被占用）；{@code 1004} = 无效计划；{@code 1005} = 重复同分序号；</li>
  *   <li>{@code 1006/1007/1008} = 资格不符 / 前批已录取 / 输入已锁定；</li>
- *   <li>契约的 {@code POST /api/runs} 与 data_version 仍**未实现**（{@code RunController} 只有 GET
- *       列表/详情，见 E 在 PR #72 的备注）。task 文里的「能力」目前尚不存在。</li>
+ *   <li>4xx 参数错误返回 {@code code=400}（统一响应体 + HTTP 200，Spring MVC 默认）；
+ *       任务文举的「data_version 不存在」「考生号不存在」「资格不符（户籍/综合素质）」在当前契约/代码中
+ *       无对应业务码语义（R-A01 不区分户籍，资格只在一批自招引擎内；见报告 §4.3）。</li>
  * </ul>
- * 因此本类按<b>代码实际口径</b>测真实存在的 1001/1002/1003/1005 与 400 参数校验；
- * 对尚未实现的能力，用标注 {@code documentedGap_} 的用例断言「当前 404（接口未实现）」，
- * 不伪造通过；接口上线后这些用例会自然暴露需要改为业务码断言。</p>
+ * 本类按<b>代码实际口径</b>：覆盖已实现业务码 1001/1002/1003/1004/1005 + 400 参数校验；
+ * 并通过<b>真实 {@code RunExecutionService}</b>（mock mapper）验证 {@code POST /api/runs}
+ * 的参数拒绝与运行前校验拒绝都<b>不创建 run</b>（R-I06）。</p>
  *
- * <p><b>口径备注（每条拒绝用例都断言三件事 + 一道防写库）：</b>
- * HTTP 状态码、统一响应体 {@code code}、{@code message} 非空，且业务拒绝不触达写库。</p>
+ * <p><b>每条拒绝用例都断言三件事 + 一道防写库：</b>HTTP 状态码、统一响应体 {@code code}、
+ * {@code message} 非空且含契约关键词；业务拒绝不触达写库。</p>
  */
 @DisplayName("#55 异常输入测试：API 拒绝（独立 MockMvc，不依赖 MySQL）")
 class ApiRejectTest {
 
     private static final String CTX = "/api/data/choices";
+    private static final String RUNS = "/api/runs";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private ChoiceService choiceService;
@@ -158,6 +173,10 @@ class ApiRejectTest {
         verify(appMapper, never()).insert(any());
     }
 
+    // ------------------------------------------------------------------
+    // 参数校验拒绝（jakarta validation → 统一响应体 code=400）
+    // ------------------------------------------------------------------
+
     @Test
     @DisplayName("批次越界（校验层）：batch=5 → code=400 + message 非空")
     void should_reject_400_when_batch_is_out_of_range() throws Exception {
@@ -230,24 +249,96 @@ class ApiRejectTest {
     }
 
     // ------------------------------------------------------------------
-    // 现状记录：契约承诺但 main 尚未实现的拒绝能力
+    // POST /api/runs（PR #77 已实现）：参数拒绝 + 运行前校验拒绝，均不创建 run
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("现状记录：POST /api/runs 尚未实现（RunController 只有 GET）→ 统一响应体 500 系统错误，非业务码")
-    void documentedGap_post_runs_not_implemented_yet() throws Exception {
-        // 独立 MockMvc 只注册了 ChoiceController / StudentController：POST /api/runs 无映射，
-        // Spring 抛 NoHandlerFoundException → 被 GlobalExceptionHandler 兜底成 500 系统错误。
-        // 这说明：契约的「重复发起 run(1003)/输入锁定(1008)」等拒绝能力当前不存在，待接口线补齐。
-        MvcResult result = mvc.perform(post("/api/runs")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"g1\":712,\"delta\":40,\"l\":492}"))
-                .andReturn();
-        int status = result.getResponse().getStatus();
-        String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertTrue(status == 404 || (status == 200 && body.contains("\"code\":500")),
-                "POST /api/runs 当前未实现：期望 404 或统一 500 系统错误，实际 HTTP " + status + " body=" + body);
-        assertFalse(body.contains("\"code\":0"), "不得伪装成功：body=" + body);
+    @DisplayName("POST /api/runs 参数拒绝：g1 < l → code=400 + message 非空，不触发服务层执行")
+    void should_reject_400_when_post_runs_g1_below_l() throws Exception {
+        // 用真实 RunExecutionService（mock mappers）走完整链路；@Min/@Max 不拦 g1<l，由服务层 validateParams 拦
+        SimulationRunMapper runMapper = mock(SimulationRunMapper.class);
+        MockMvc realMvc = runMvc(realRunExecutionService(runMapper, mock(StudentMapper.class),
+                mock(AdmissionPlanMapper.class)));
+        String body = "{\"g1\":400,\"delta\":40,\"l\":492}";
+        assertRejected(realMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON).content(body),
+                200, ErrorCode.BAD_REQUEST, "g1 不能低于最低控制线 l");
+        verify(runMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/runs 参数拒绝：delta 为 0 → code=400（Bean Validation 先拦，不进服务层）")
+    void should_reject_400_when_post_runs_delta_is_zero() throws Exception {
+        RunExecutionService exec = mock(RunExecutionService.class);
+        MockMvc runMvc = runMvc(exec);
+        String body = "{\"g1\":712,\"delta\":0,\"l\":492}";
+        assertRejected(runMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON).content(body),
+                200, ErrorCode.BAD_REQUEST, "delta");
+        verify(exec, never()).execute(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/runs 参数拒绝：缺少 l → code=400 + message 非空")
+    void should_reject_400_when_post_runs_l_missing() throws Exception {
+        RunExecutionService exec = mock(RunExecutionService.class);
+        MockMvc runMvc = runMvc(exec);
+        String body = "{\"g1\":712,\"delta\":40}";
+        assertRejected(runMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON).content(body),
+                200, ErrorCode.BAD_REQUEST, "l");
+        verify(exec, never()).execute(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/runs 运行前校验 1005：重复同分序号 → code=1005 + message 非空，不创建 run（R-I06）")
+    void should_reject_1005_when_post_runs_duplicate_tie_rank() throws Exception {
+        // 真实 RunExecutionService + mock mappers：触发真实 AdmissionEngine.validate 路径
+        SimulationRunMapper runMapper = mock(SimulationRunMapper.class);
+        StudentMapper studentMapper = mock(StudentMapper.class);
+        AdmissionPlanMapper planMapper = mock(AdmissionPlanMapper.class);
+        when(studentMapper.selectList(any())).thenReturn(List.of(student(1L, 690, 1), student(2L, 690, 1)));
+        when(planMapper.selectList(any())).thenReturn(List.of(plan(101L, "H001", 3, 10)));
+        MockMvc realMvc = runMvc(realRunExecutionService(runMapper, studentMapper, planMapper));
+
+        assertRejected(realMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"g1\":712,\"delta\":40,\"l\":492}"),
+                200, ErrorCode.DUPLICATE_TIE_RANK, "重复同分序号");
+        verify(runMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/runs 运行前校验 1003：同批重复填报同一高中 → code=1003 + message 非空，不创建 run")
+    void should_reject_1003_when_post_runs_duplicate_choice() throws Exception {
+        SimulationRunMapper runMapper = mock(SimulationRunMapper.class);
+        StudentMapper studentMapper = mock(StudentMapper.class);
+        AdmissionPlanMapper planMapper = mock(AdmissionPlanMapper.class);
+        ApplicationMapper appMapper = mock(ApplicationMapper.class);
+        when(studentMapper.selectList(any())).thenReturn(List.of(student(1L, 690, 1)));
+        when(planMapper.selectList(any())).thenReturn(List.of(plan(101L, "H001", 1, 2)));
+        when(appMapper.selectList(any())).thenReturn(List.of(
+                choice(1L, 1, 1, "H001"), choice(1L, 1, 2, "H001")));
+        MockMvc realMvc = runMvc(realRunExecutionService(runMapper, studentMapper, planMapper, appMapper));
+
+        assertRejected(realMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"g1\":712,\"delta\":40,\"l\":492}"),
+                200, ErrorCode.DUPLICATE_CHOICE, "重复志愿");
+        verify(runMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("POST /api/runs 运行前校验 1004：志愿指向该批次无招生计划的学校 → code=1004，不创建 run")
+    void should_reject_1004_when_post_runs_choice_targets_no_plan() throws Exception {
+        SimulationRunMapper runMapper = mock(SimulationRunMapper.class);
+        StudentMapper studentMapper = mock(StudentMapper.class);
+        AdmissionPlanMapper planMapper = mock(AdmissionPlanMapper.class);
+        ApplicationMapper appMapper = mock(ApplicationMapper.class);
+        when(studentMapper.selectList(any())).thenReturn(List.of(student(1L, 690, 1)));
+        when(planMapper.selectList(any())).thenReturn(List.of(plan(101L, "H001", 1, 2)));
+        when(appMapper.selectList(any())).thenReturn(List.of(choice(1L, 1, 1, "H999")));
+        MockMvc realMvc = runMvc(realRunExecutionService(runMapper, studentMapper, planMapper, appMapper));
+
+        assertRejected(realMvc, post(RUNS).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"g1\":712,\"delta\":40,\"l\":492}"),
+                200, ErrorCode.INVALID_PLAN, "无效计划");
+        verify(runMapper, never()).insert(any());
     }
 
     // ------------------------------------------------------------------
@@ -273,5 +364,63 @@ class ApiRejectTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         return validator;
+    }
+
+    /** 装配只含 RunController（真实）+ GlobalExceptionHandler 的 MockMvc */
+    private static MockMvc runMvc(RunExecutionService exec) {
+        RunQueryService query = mock(RunQueryService.class);
+        return MockMvcBuilders
+                .standaloneSetup(new RunController(query, exec))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .setValidator(validator())
+                .build();
+    }
+
+    /** 真实 RunExecutionService（mock 全部 mapper、mock StateWriter 不会被触达） */
+    private static RunExecutionService realRunExecutionService(SimulationRunMapper runMapper,
+                                                                StudentMapper studentMapper,
+                                                                AdmissionPlanMapper planMapper,
+                                                                ApplicationMapper... appMappers) {
+        ApplicationMapper appMapper = appMappers.length > 0 ? appMappers[0] : mock(ApplicationMapper.class);
+        return new RunExecutionService(
+                studentMapper, planMapper, appMapper,
+                mock(AdmissionQualificationMapper.class),
+                mock(QuotaAllocationMapper.class),
+                runMapper,
+                mock(StateWriter.class),
+                new ObjectMapper());
+    }
+
+    private static Student student(long id, int score, int tieRank) {
+        Student s = new Student();
+        s.setStudentId(id);
+        s.setName("考生" + id);
+        s.setJuniorId("J001");
+        s.setTotalScore(score);
+        s.setTieRank(tieRank);
+        return s;
+    }
+
+    private static AdmissionPlan plan(long id, String school, int batch, int quota) {
+        AdmissionPlan p = new AdmissionPlan();
+        p.setPlanId(id);
+        p.setYear(2026);
+        p.setHighSchoolId(school);
+        p.setBatch(batch);
+        p.setCategory(batch == 1 ? 1 : (batch == 2 ? 2 : 3));
+        p.setInitialQuota(quota);
+        p.setControlLine(batch == 1 ? 600 : null);
+        return p;
+    }
+
+    private static Application choice(long studentId, int batch, int order, String school) {
+        Application a = new Application();
+        a.setId(studentId * 100 + batch * 10 + order);
+        a.setYear(2026);
+        a.setStudentId(studentId);
+        a.setBatch(batch);
+        a.setChoiceOrder(order);
+        a.setTargetSchoolId(school);
+        return a;
     }
 }
