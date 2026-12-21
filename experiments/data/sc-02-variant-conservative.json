@@ -1,0 +1,114 @@
+{
+  "datasetId": "SC-02",
+  "title": "同梯度志愿优先：志愿序号小者先录（R-E03 / R-E04）",
+  "rules": "R-E03 R-E04",
+  "question": "同一梯度内，甲（690 分，第 1 志愿）与乙（700 分，第 2 志愿）争 1 个名额，谁录？",
+  "note": "scenario-design 写「乙在同一轮次被 skip」，措辞不准确：同梯度不同志愿序号必然落在不同轮次 (batch,g,1) 与 (batch,g,2)（R-E03），skip 发生在后一轮次，本场景按实际轮次坐标记录。",
+  "author": "E（测试①·人工预期）",
+  "rulesVersion": "docs/rules.md v2.0",
+  "params": {
+    "L": 492,
+    "G1": 712,
+    "delta": 40
+  },
+  "juniors": [
+    {
+      "juniorId": "J01",
+      "name": "广州市第二中学初中部"
+    },
+    {
+      "juniorId": "J02",
+      "name": "广州市铁一中学初中部"
+    }
+  ],
+  "highSchools": [
+    {
+      "schoolId": 101,
+      "name": "广州市第一中学"
+    },
+    {
+      "schoolId": 102,
+      "name": "广东实验中学"
+    },
+    {
+      "schoolId": 103,
+      "name": "广州市第七中学"
+    },
+    {
+      "schoolId": 104,
+      "name": "广州市培英中学"
+    }
+  ],
+  "students": [
+    {
+      "studentId": "S01",
+      "name": "张一诺",
+      "juniorId": "J01",
+      "score": 690,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S02",
+      "name": "刘子谦",
+      "juniorId": "J01",
+      "score": 700,
+      "tieRank": 1
+    },
+    {
+      "studentId": "S03",
+      "name": "黄嘉懿",
+      "juniorId": "J02",
+      "score": 705,
+      "tieRank": 1
+    }
+  ],
+  "plans": [
+    {
+      "planId": 1301,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 101,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    },
+    {
+      "planId": 1303,
+      "batch": 3,
+      "category": "统招",
+      "schoolId": 103,
+      "controlLine": null,
+      "initialQuota": 1,
+      "juniorId": null,
+      "parentPlanId": null
+    }
+  ],
+  "choices": [
+    {
+      "studentId": "S01",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 101
+    },
+    {
+      "studentId": "S02",
+      "batch": 3,
+      "order": 2,
+      "schoolId": 103
+    },
+    {
+      "studentId": "S03",
+      "batch": 3,
+      "order": 1,
+      "schoolId": 103
+    }
+  ],
+  "qualifications": []
+}

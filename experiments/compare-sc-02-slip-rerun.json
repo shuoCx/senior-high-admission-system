@@ -1,0 +1,58 @@
+{
+  "code" : 0,
+  "message" : "ok",
+  "data" : {
+    "runA" : {
+      "runId" : 1,
+      "runNo" : "SLIP-SC02-BEFORE",
+      "label" : "滑档前",
+      "datasetId" : "SC-02",
+      "params" : {
+        "g1" : 712,
+        "delta" : 40,
+        "l" : 492
+      },
+      "dataVersion" : "docs/dataset/scenes/sc-02.json @ main-7173338"
+    },
+    "runB" : {
+      "runId" : 2,
+      "runNo" : "SLIP-SC02-AFTER",
+      "label" : "滑档后",
+      "datasetId" : "SC-02",
+      "params" : {
+        "g1" : 712,
+        "delta" : 40,
+        "l" : 492
+      },
+      "dataVersion" : "docs/experiments/data/sc-02-variant-conservative.json @ main-7173338"
+    },
+    "diffStudents" : [ {
+      "studentId" : "S01",
+      "name" : "张一诺",
+      "runA结果" : "三批·101 广州市第一中学·第1志愿录取（计划 1301）",
+      "runB结果" : "未录取",
+      "变化说明" : "波及（被挤掉）：调整后刘子谦（700）在三批·梯度 2·第 1 志愿轮次与张一诺（690）同报 101；按 R-E04 总分降序刘子谦先录，101 名额 1 用尽（R-L02），张一诺记「名额已满」由录取变为未录取"
+    }, {
+      "studentId" : "S02",
+      "name" : "刘子谦",
+      "runA结果" : "未录取",
+      "runB结果" : "三批·101 广州市第一中学·第1志愿录取（计划 1301）",
+      "变化说明" : "主角：志愿表由三批 ①103 ②101 改为 ①101 ②103（更保守，101 前置）；原两志愿均「名额已满」未录取，调整后三批 101 第 1 志愿录取（R-E03/E04）"
+    } ],
+    "unchangedCount" : 1,
+    "planDiff" : [ {
+      "planId" : 1301,
+      "juniorId" : null,
+      "runA" : {
+        "admittedCount" : 1,
+        "remaining" : 0,
+        "admittedStudentIds" : [ "S01" ]
+      },
+      "runB" : {
+        "admittedCount" : 1,
+        "remaining" : 0,
+        "admittedStudentIds" : [ "S02" ]
+      }
+    } ]
+  }
+}
