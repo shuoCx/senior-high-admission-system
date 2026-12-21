@@ -5,8 +5,8 @@
 | 姓名 / 账号 | 林培鑫 / @linpeixin1314 |
 | 角色 | D｜前端：四大界面、投档执行页、滑档对照 diff、ECharts 图表 |
 | 负责范围 | Vue3+Vite+Element Plus 前端工程与路由布局；数据管理/投档执行/查询统计/对照实验四页；Mock 数据层与单一 Mock 开关；统计五字段、考生查询、分数分布图；按 E 的界面口径对齐并交付截图 |
-| 分支与 PR | `feature/frontend-d` PR #35；`feature/run-28` PR #37；`feature/w16-query-stats-d` PR #66；`feature/w17-e-acceptance-d` PR #75；`fix/w17-screenshot-label-d` PR #78； `fix/w17-real-mode-ui-d` PR #64 |
-| 主要提交 | 请按 `git log` 实际填写 |
+| 分支与 PR | `feature/frontend-d` PR #35；`feature/run-28` PR #37；`feature/w16-query-stats-d` PR #66；`feature/w17-e-acceptance-d` PR #75；`fix/w17-screenshot-label-d` PR #78； `fix/w17-real-mode-ui-d` PR #81 |
+| 主要提交 |
 58348e0 docs(web): 将 W17 mock 截图标注为界面示意，非 SC 验收证据 (#64) (#78)
 e7fa3f7 feat(web): 查询统计三页与分数分布图 (#56) (#66)
 300cb8f feat(web): 投档执行页联调 (#28) (#37)
