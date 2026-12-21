@@ -1,0 +1,15 @@
+# 15 万大规模数据专用 profile
+#
+# 用途：与演示用小数据集库（admission_db）隔离，用于 15 万规模实测与答辩规模演示。
+# 启动：mvn -o spring-boot:run -Dspring-boot.run.profiles=dev,local,large
+#       并设置环境变量 DB_PASSWORD（见 docs/performance/15w-benchmark.md §七）
+#
+# 密码不写入本文件，与 application-dev.yml 保持同一约定：真实密码由
+# application-local.yml 或环境变量提供，避免随仓库分发。
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/admission_db_large?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: root
+    password: "${DB_PASSWORD:}"
