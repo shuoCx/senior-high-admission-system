@@ -1,4 +1,12 @@
 <template>
+  <el-alert
+  v-if="isMock"
+  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+  type="warning"
+  show-icon
+  :closable="false"
+  style="margin-bottom: 16px;"
+/>
   <div class="score-dist">
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
@@ -71,6 +79,7 @@ const loading = ref(false)
 const errorMsg = ref('')
 const chartData = ref([])
 const chartRef = ref(null)
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
 let chartInstance = null
 let resizeObserver = null

@@ -2,13 +2,13 @@
   <div class="experiment-view">
     <h2>对照实验 (滑档分析)</h2>
     <el-alert
-    v-if="isMock"
-    title="当前为 mock 演示数据，真实接口待联调"
-    type="warning"
-    show-icon
-    :closable="false"
-    style="margin-bottom: 16px;"
-    />
+  v-if="isMock"
+  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+  type="warning"
+  show-icon
+  :closable="false"
+  style="margin-bottom: 16px;"
+/>
     <el-row :gutter="20" style="margin-bottom: 20px;">
       <el-col :span="12">
         <el-card shadow="hover" header="Run A (基准)">

@@ -1,13 +1,13 @@
 <template>
   <div class="stats-five">
     <el-alert
-      v-if="isMock"
-      title="当前为 mock 演示数据，真实接口待 A/G 补齐后联调"
-      type="warning"
-      show-icon
-      :closable="false"
-      style="margin-bottom: 16px;"
-    />
+  v-if="isMock"
+  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+  type="warning"
+  show-icon
+  :closable="false"
+  style="margin-bottom: 16px;"
+/>
 
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
