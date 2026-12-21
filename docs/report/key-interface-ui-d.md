@@ -16,7 +16,7 @@
 - 字段：`RunDetailDTO` 的 `status/admittedCount/logCount/currentBatch/currentRound/progressPercent`；余额表 `PlanBalanceDTO` 含 `schoolName/batch/category/juniorName/initialQuota/transferredIn/transferredOut/admittedCount/remaining/completionRate`；结转表 `TransferDTO` 含来源/去向高中与批次，展开 `details` 显示初中明细。
 - 错误码 1001~1008 由 `request.js` 统一 ElMessage；真实后端不接受 `triggerError`，模拟错误按钮仅在 mock 模式显示。
 
-![投档执行真实接口](docs/screenshots/<你的投档执行真实截图文件名>.png)
+![投档执行真实接口](../screenshots/08-投档执行-真实接口-1.png)
 
 ## 3. 统计五字段页
 
@@ -24,7 +24,7 @@
 - 数据来源：先 `GET /runs/{runId}/plans` 取计划，再逐个 `GET /runs/{runId}/stats/plans/{planId}`。G 底稿原 `/stats/schools` 只返回学校×批次 `minScore`，不足展示完整五字段，联调已改为计划级端点。
 - 字段：`planId / schoolName / batch / admittedCount / minScore / minScoreTieRank / lastAdmittedChoiceOrder / lastAdmittedScore / lastAdmittedTieRank`；无人录取五字段显示「无」。
 
-![统计五字段真实接口](docs/screenshots/<你的统计五字段真实截图文件名>.png)
+![统计五字段真实接口](../screenshots/09-统计五字段-真实接口.png)
 
 ## 4. 考生查询页
 
@@ -32,7 +32,7 @@
 - 数据来源：`GET /runs/{runId}/students/{studentId}`
 - 展示：基本信息、是否录取、录取去向；未录取显示 `unadmittedReason`（后端 #73 对低于 L 返回「低于控制线」，null 兜底显示「无」，前端不推算）；逐轮 `trace` 展示 `batch/gradLevel/choiceRound/targetSchool/actionText/reason/balanceAfter/lastAdmittedInfo`；无日志显示「暂无逐轮投档日志」。
 
-![考生查询真实接口](docs/screenshots/<你的考生查询真实截图文件名>.png)
+![考生查询真实接口](../screenshots/10-考生查询-低控制线.png)
 
 ## 5. 分数分布页
 
@@ -41,7 +41,7 @@
 - ECharts 柱状图：X 轴 `range`（50 分一档），Y 轴 `count`。
 - 当前后端无 `batch` 参数，页面仅展示总体分布，不造批次数据。
 
-![分数分布真实接口](docs/screenshots/<你的分数分布真实截图文件名>.png)
+![分数分布真实接口](../screenshots/11-分数分布-真实接口.png)
 
 ## 6. 对 G 底稿第 7 节待确认事项的结论
 
