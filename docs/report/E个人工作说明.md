@@ -6,7 +6,7 @@
 | 角色 | E｜测试① · 人工预期（兼 D 的界面数据口径验收） |
 | 负责范围 | 小数据集与 12 场景人工推演、预期结果封版、需求阶段用例、12 场景对照、D 界面数据口径验收、W15/W17 对答案 |
 | 分支与 PR | `feature/pretest-e`、`feature/pretest-scenarios`、`fix/engine-package`、`docs/w15-round0`、`docs/w17-e-status`、`docs/w17-e-answer`；PR #43、#44、#49、#50、#68、#72 |
-| 关键提交 | `e790c03`、`485ad23`、`d8bdb04`、`5c35a34`、`a41b307`、`4dd000b`；tag `pre-test-v1`（`879e535`） |
+| 关键提交 | `e790c03`、`485ad23`、`d8bdb04`、`5c35a34`、`a41b307`、`4dd000b`；tag `pre-test-v1`（`879e535`）、`pre-test-v1.1`（`ed1f2fe`，R-L04 转出项修订版） |
 
 ---
 
@@ -17,7 +17,7 @@
 1. **预期侧**：维护小数据集、12 场景输入和 13 份预期 CSV，先于真实引擎封版；
 2. **对照侧**：引擎接入后逐场景核对预期与实际，记录差异、归因与指派；
 3. **验收侧**：兼 D 的界面数据口径验收，检查统计五字段、结转明细、空原因等页面口径；
-4. **边界**：不写引擎、落库、业务接口和前端代码；唯一改过的生产代码是恢复 main 编译的包名修正（PR #49，1 行）。预期数据在 `pre-test-v1` 封版后不因引擎输出反向修改。
+4. **边界**：不写引擎、落库、业务接口和前端代码；唯一改过的生产代码是恢复 main 编译的包名修正（PR #49，1 行）。`pre-test-v1` 的原始预期保留在 tag 中，**没有用引擎输出反填**；后续仅因 R-L04「转出项」的规则口径修正，A 在 PR #76 按规则重算了 13 份预期，E 复核后补打 `pre-test-v1.1`（`ed1f2fe`），原 `pre-test-v1` 不移动。
 
 ## 二、我完成的工作
 
@@ -26,7 +26,8 @@
 - 产出 `docs/dataset/ds-00.json`、`ds-00.xlsx`、`scenes/sc-01.json` ~ `sc-12.json`（共 13 份输入），以及 `docs/expected-results/` 13 份 CSV；
 - 逐轮推演文档：`docs/walkthrough/E-12场景人工推演.md`；需求阶段用例：`docs/test/需求阶段用例-E.md`；
 - 编写 `docs/walkthrough/tools/verify_expected.py`，黑盒复核 13 份 CSV 的守恒式、结转、余额连续性和汇总一致性；
-- 以 `pre-test-v1`（commit `879e535`）封版；PR #43 入库推演与预期，PR #44 启用 12 场景基线用例（`Scenario12BaselineTest` 14 项）。
+- 以 `pre-test-v1`（commit `879e535`）封版；PR #43 入库推演与预期，PR #44 启用 12 场景基线用例（`Scenario12BaselineTest` 14 项）；
+- W17 2026-12-21：A 在 PR #76 按 R-L04 补「转出」项并重算 13 份预期；E 复核 `verify_expected.py` 13/0、12 场景 14 项全绿、`run-compare` 0 不一致后，补打 `pre-test-v1.1`（`ed1f2fe`）；原 `pre-test-v1` 保留，修订记录见 `docs/walkthrough/W17-预期数据修订记录.md`。
 
 ### 2.2 W15 / W17 对答案
 
