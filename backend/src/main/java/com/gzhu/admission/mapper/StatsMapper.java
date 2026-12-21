@@ -384,4 +384,43 @@ public interface StatsMapper {
             + "JOIN high_school h ON h.school_id = p.high_school_id "
             + "ORDER BY p.batch, p.plan_id")
     List<PlanStatDTO> selectAllPlans();
+
+    // ------------------------------------------------------------------
+    // 对照实验（契约 §7.3）：两次运行 diff
+    // ------------------------------------------------------------------
+
+    /** 某次运行下全部考生的录取去向（未录取者不出现，即 LEFT JOIN 后 admitted=0）。 */
+    @Select("SELECT s.student_id, s.name, s.total_score AS score, s.tie_rank, "
+            + "CASE WHEN r.student_id IS NULL THEN 0 ELSE 1 END AS admitted, "
+            + "h.name AS school_name, r.batch, r.choice_order "
+            + "FROM student s "
+            + "LEFT JOIN admission_result r ON r.run_id = #{runId} AND r.student_id = s.student_id "
+            + "LEFT JOIN admission_plan p ON p.plan_id = r.plan_id "
+            + "LEFT JOIN high_school h ON h.school_id = p.high_school_id "
+            + "ORDER BY s.student_id")
+    List<CompareStudentRowDTO> selectCompareStudents(@Param("runId") Long runId);
+
+    /** 某次运行下某考生最后一次跳过的原因（未录取解释的唯一数据源）。 */
+    @Select("SELECT l.reason FROM admission_log l "
+            + "WHERE l.run_id = #{runId} AND l.student_id = #{studentId} AND l.action = 2 "
+            + "ORDER BY l.seq DESC LIMIT 1")
+    String selectLastSkipReason(@Param("runId") Long runId, @Param("studentId") Long studentId);
+
+    /**
+     * 某次运行下各计划的已录取数与剩余余额（对照实验的计划层面差异）。
+     *
+     * <p>按 plan_id 聚合全部余额行：二批父计划没有 junior_id 为空的行，
+     * 它的名额分散在各「高中×初中」名额行里，必须汇总后才是计划层面的占用。</p>
+     */
+    @Select("SELECT p.plan_id, h.name AS school_name, p.batch, "
+            + "COALESCE(agg.admitted_count, 0) AS admitted_count, "
+            + "COALESCE(agg.remaining, p.initial_quota) AS remaining "
+            + "FROM admission_plan p "
+            + "JOIN high_school h ON h.school_id = p.high_school_id "
+            + "LEFT JOIN (SELECT b.plan_id, SUM(b.admitted_count) AS admitted_count, "
+            + "           SUM(b.remaining) AS remaining "
+            + "           FROM run_plan_balance b WHERE b.run_id = #{runId} "
+            + "           GROUP BY b.plan_id) agg ON agg.plan_id = p.plan_id "
+            + "ORDER BY p.plan_id")
+    List<ComparePlanRowDTO> selectComparePlans(@Param("runId") Long runId);
 }
