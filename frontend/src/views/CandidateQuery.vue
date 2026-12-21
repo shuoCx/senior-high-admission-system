@@ -1,17 +1,18 @@
 <template>
-  <el-alert
-  v-if="isMock"
-  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
-  type="warning"
-  show-icon
-  :closable="false"
-  style="margin-bottom: 16px;"
-/>
   <div class="candidate-query">
+    <el-alert
+      v-if="isMock"
+      title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
+
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
         <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="999" />
+          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
         </el-form-item>
         <el-form-item label="考生号">
           <el-input
@@ -21,8 +22,11 @@
             clearable
             @keyup.enter="handleSearch"
           />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px;">
+          <span v-if="isMock" style="margin-left: 8px; color: #909399; font-size: 12px;">
             秦朗=18，高博文=20
+          </span>
+          <span v-else style="margin-left: 8px; color: #909399; font-size: 12px;">
+            请输入数据库中的数字考生号
           </span>
         </el-form-item>
         <el-form-item>
@@ -69,11 +73,11 @@
 
       <h3 style="margin-top: 24px;">逐轮投档记录（落选解释链）</h3>
       <el-table
-      :data="result.trace || []"
-      border
-      style="width: 100%"
-      size="small"
-      empty-text="暂无逐轮投档日志"
+        :data="result.trace || []"
+        border
+        style="width: 100%"
+        size="small"
+        empty-text="暂无逐轮投档日志"
       >
         <el-table-column prop="batch" label="批次" width="70" />
         <el-table-column prop="gradLevel" label="梯度" width="70" />
@@ -97,16 +101,30 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import request from '@/api/request'
 import { ElMessage } from 'element-plus'
 
-const runId = ref('999')
+const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
+
+const runId = ref(isMock ? '999' : '')
 const studentId = ref('')
 const loading = ref(false)
 const result = ref(null)
 const errorMsg = ref('')
-const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
+
+const initRunId = async () => {
+  if (isMock || runId.value) return
+  try {
+    const res = await request.get('/runs?page=1&size=20')
+    const list = res.data?.list || []
+    if (list.length > 0 && list[0].runId != null) {
+      runId.value = String(list[0].runId)
+    }
+  } catch (e) {
+    // 忽略，用户可手动输入
+  }
+}
 
 const handleSearch = async () => {
   if (!runId.value) {
@@ -124,9 +142,9 @@ const handleSearch = async () => {
   try {
     const res = await request.get(`/runs/${runId.value}/students/${Number(studentId.value)}`)
     if (!res.data) {
-        errorMsg.value = '未查询到该考生数据（考生不存在）'
+      errorMsg.value = '未查询到该考生数据（考生不存在）'
     } else {
-        result.value = res.data
+      result.value = res.data
     }
   } catch (e) {
     errorMsg.value = '查询考生失败，请检查考生号或后端接口'
@@ -134,6 +152,8 @@ const handleSearch = async () => {
     loading.value = false
   }
 }
+
+onMounted(initRunId)
 </script>
 
 <style scoped>

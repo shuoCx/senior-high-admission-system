@@ -1,19 +1,19 @@
 <template>
   <div class="stats-five">
     <el-alert
-  v-if="isMock"
-  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
-  type="warning"
-  show-icon
-  :closable="false"
-  style="margin-bottom: 16px;"
-/>
+      v-if="isMock"
+      title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 16px;"
+    />
 
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
         <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="999" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px;">
+          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
+          <span v-if="isMock" style="margin-left: 8px; color: #909399; font-size: 12px;">
             测试：999=SC-10，996=SC-11，998=空态，997=错误态
           </span>
         </el-form-item>
@@ -76,7 +76,7 @@ import request from '@/api/request'
 
 const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
-const runId = ref('999')
+const runId = ref(isMock ? '999' : '')
 const loading = ref(false)
 const errorMsg = ref('')
 const rows = ref([])
@@ -100,6 +100,19 @@ const filteredRows = computed(() =>
   })
 )
 
+const initRunId = async () => {
+  if (isMock || runId.value) return
+  try {
+    const res = await request.get('/runs?page=1&size=20')
+    const list = res.data?.list || []
+    if (list.length > 0 && list[0].runId != null) {
+      runId.value = String(list[0].runId)
+    }
+  } catch (e) {
+    // 忽略，用户可手动输入
+  }
+}
+
 const fetchStats = async () => {
   if (!runId.value) {
     errorMsg.value = '请输入运行ID'
@@ -109,7 +122,6 @@ const fetchStats = async () => {
   errorMsg.value = ''
   rows.value = []
   try {
-    // E 已确认：先 /plans 取计划列表，再逐个 /stats/plans/{planId}
     const planRes = await request.get(`/runs/${runId.value}/plans`)
     const plans = planRes.data || []
     const planIds = [...new Set(plans.map(p => p.planId).filter(v => v != null))]
@@ -128,7 +140,12 @@ const fetchStats = async () => {
   }
 }
 
-onMounted(fetchStats)
+onMounted(async () => {
+  await initRunId()
+  if (runId.value) {
+    await fetchStats()
+  }
+})
 </script>
 
 <style scoped>
