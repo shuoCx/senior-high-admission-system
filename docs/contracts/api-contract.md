@@ -66,8 +66,8 @@
 | 数据管理 | GET/POST/PUT/DELETE /api/data/{entity} | 6 类实体 CRUD+分页（schools-high/schools-junior/students/plans/qualifications/choices） | D 界面 / G 实现 |
 | 数据导入 | POST /api/data/{entity}/import | Excel 导入+校验（校验失败返回错误码 1001~1005 明细） | G |
 | 数据导入 | POST /api/data/generate | 生成器：seed、规模、可复现（R-I07） | G |
-| 投档执行 | POST /api/runs | 创建并执行：{g1, delta, l}（运行前校验不过返回 1001~1005） | D 演示核心 |
-| 投档执行 | GET /api/runs/{id} | 状态+进度（当前批次/轮次、已录人数） | D 进度页 |
+| 投档执行 | POST /api/runs | 创建并执行：{g1, delta, l}（运行前校验不过返回 1001~1005，**不创建运行记录**，R-I06） | D 演示核心 |
+| 投档执行 | GET /api/runs/{id} | 状态+进度（当前批次/轮次、已录人数、进度百分比，见 §7.0） | D 进度页 |
 | 投档执行 | GET /api/runs | 运行历史列表 | D |
 | 结果查询 | GET /api/runs/{id}/students/{sid} | 录取去向+逐轮处理记录（落选四类解释） | D/E |
 | 结果查询 | GET /api/runs/{id}/plans/{pid}/admissions | 计划录取名单（含末位考生信息） | D/E |
@@ -83,6 +83,34 @@
 | 导出 | GET /api/runs/{id}/export?type= | 结果/统计导出（CSV/Excel） | E/验收 |
 
 ### 7. 核心端点 JSON 示例
+
+#### 7.0 投档执行与进度 GET /api/runs/1
+
+**POST /api/runs** 请求体：`{g1, delta, l, dataVersion}`；响应 data：
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| runId / runNo | 19 / RUN-000019 |
+| status | 2（1=进行中 2=完成 3=失败） |
+| admittedCount / unadmittedCount | 14 / 6 |
+| params{g1,delta,l} | {712, 40, 492}（同时原样存档进 `simulation_run.params_json`，R-J01） |
+| dataVersion | 1 |
+
+**GET /api/runs/{id}** 响应 data（在上述字段外追加进度）：
+
+| 响应 data 字段 | 示例值 | 口径 |
+|---|---|---|
+| currentBatch | 3 | 投档日志中出现过的**最大批次**（1~4） |
+| currentRound | 1 | 该批次内出现过的**最大志愿序号**（一轮 = 某批次 × 某志愿序号） |
+| progressPercent | 100 | 已完成轮次 / 总轮次；总轮次 = 16（R-D01：一批 1 + 二批 3 + 三批 6 + 四批 6） |
+
+**进度口径的三条硬约束**（D 不得显示假进度）：
+
+1. 进度**只从 `admission_log` 真实推导**，不得由前端估算或后端编造；
+2. `status = 2`（完成）时 `progressPercent` **恒为 100**；
+3. `status = 3`（失败）时保留**真实停点**（停在哪一批哪一轮），用于定位失败位置；此时百分比按停点计算，不强制 100。
+
+> **同步执行说明**：`POST /api/runs` 当前为**同步执行**——接口返回即投档已结束，正常路径下 `status` 恒为 2、进度恒为 100%。进度字段对**失败态**（引擎中途抛错置为失败）最有价值：可读出它停在了哪一批哪一轮。
 
 #### 7.1 计划五字段统计 GET /api/runs/1/stats/plans/101
 

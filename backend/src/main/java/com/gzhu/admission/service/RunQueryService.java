@@ -51,7 +51,25 @@ public class RunQueryService {
         dto.setParamsJson(run.getParamsJson());
         dto.setAdmittedCount(admittedCount);
         dto.setLogCount(logCount);
+        fillProgress(dto, runId, run.getStatus());
         return dto;
+    }
+
+    /**
+     * 填进度字段（契约 §6「状态+进度：当前批次/轮次、已录人数」）。
+     *
+     * <p>进度<b>只从真实投档日志推导</b>，不造假：取日志中出现过的最大
+     * (batch, choice_round)，即引擎实际推进到的位置；完成态进度恒为 100%。</p>
+     */
+    private void fillProgress(RunDetailDTO dto, Long runId, Integer status) {
+        Integer maxBatch = admissionLogMapper.selectMaxBatch(runId);
+        Integer maxRound = maxBatch == null
+                ? null
+                : admissionLogMapper.selectMaxChoiceRound(runId, maxBatch);
+        RunProgress.Snapshot snapshot = RunProgress.of(maxBatch, maxRound, status);
+        dto.setCurrentBatch(snapshot.currentBatch());
+        dto.setCurrentRound(snapshot.currentRound());
+        dto.setProgressPercent(snapshot.progressPercent());
     }
 
     private RunDTO toDto(SimulationRun run) {

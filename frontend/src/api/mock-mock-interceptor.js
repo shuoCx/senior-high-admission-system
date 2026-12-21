@@ -206,7 +206,11 @@ export const setupMock = (axiosInstance) => {
         runId: 999,
         status: isFinished ? 2 : 1, // Integer：1 进行中 / 2 完成
         admittedCount: isFinished ? 29 : 0,
-        logCount: isFinished ? 100 : 0
+        logCount: isFinished ? 100 : 0,
+        // 进度字段：口径与后端 RunProgress 一致（批次 × 志愿序号，共 16 轮）
+        currentBatch: isFinished ? 4 : 2,
+        currentRound: isFinished ? 6 : 3,
+        progressPercent: currentProgress
       }
       config.adapter = createMockAdapter({ code: 0, message: 'success', data }, config)
       return config
