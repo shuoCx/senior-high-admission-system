@@ -34,4 +34,13 @@ public class PlanAdmissionsDTO {
 
     /** 录取名单（按 admitSeq 升序） */
     private List<AdmissionEntryDTO> admissions;
+
+    /**
+     * 报考本计划但因「前批已录取」而退出的考生（R-H01）。
+     *
+     * <p>这类考生按 R-H01 在前批被录取后即锁定，退出后续批次，投档时被静默跳过、
+     * <b>不写 skip 日志</b>（与 E 封版预期一致，如 SC-08 的 S01）。因此计划名单里
+     * 看不到他们，但「为何这个计划没录到高分考生」需要靠本列表解释。</p>
+     */
+    private List<EarlierBatchAdmittedDTO> earlierBatchAdmitted;
 }

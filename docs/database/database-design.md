@@ -155,7 +155,7 @@
 | junior_id                         | VARCHAR(16) NULL        | 仅二批                        |
 | student_id                        | BIGINT FK→Student       | 考生                         |
 | action                            | TINYINT                 | 1=录取 2=跳过                  |
-| reason                            | VARCHAR(64) NULL        | 跳过原因：名额已满/低于控制线/资格不符/前批已录取 |
+| reason                            | VARCHAR(64) NULL        | 跳过原因：名额已满/不在自招资格名单/未达计划控制线（不含「低于控制线」「前批已录取」，见契约 §7.2.1） |
 | balance_after                     | SMALLINT                | 当时余额（决策 4，任务书 §四.1 明文）     |
 
 > 索引：INDEX(run_id, plan_id, choice_round)、INDEX(run_id, student_id)。只记「该轮实际处理的考生」，空轮不记。
