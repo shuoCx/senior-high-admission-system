@@ -80,7 +80,18 @@
 | 统计 | GET /api/runs/{id}/stats/summary | 总览：计划数/录取数/完成率/未录取数 | D/E |
 | 结转 | GET /api/runs/{id}/transfers | 结转流水+明细（R-H07） | D/E |
 | 对照实验 | GET /api/runs/{idA}/compare/{idB} | 两次运行 diff：结果并排+差异列表+差异原因 | H 演示核心 |
-| 导出 | GET /api/runs/{id}/export?type= | 结果/统计导出（CSV/Excel） | E/验收 |
+| 导出 | GET /api/runs/{id}/export?type= | 结果/统计导出（**xlsx**，type=results\|stats\|reasons） | E/验收 |
+
+> **导出格式口径（2026-12-21 A 拍定）**：三类导出统一输出 **`.xlsx`**（POI 生成），**不再提供 CSV 变体**。
+>
+> **与早期 issue 表述的差异**：#59 原文写「CSV 优先，注意 UTF-8 BOM 头」，实现改为 xlsx。**理由**：
+> ① xlsx 本身是 zip 封装的 XML，**不存在字符编码问题**——CSV 需要 BOM 才能让 Windows Excel 正确识别 UTF-8，xlsx 天然规避了这个坑；
+> ② 15 万规模下一次导出就是 6 万行 × 6 列起步，CSV 与 xlsx 的体积差异远小于「打开后一片乱码」的风险成本；
+> ③ 统计类导出含多表头与数值格式，xlsx 的单元格类型（数字而非字符串）能让 Excel 直接做排序与求和，CSV 全是文本列。
+>
+> **实测（`docs/performance/15w-benchmark.md` §五）**：三类均输出有效 xlsx（zip 条目 9 / 13 / 9），HTTP 200 无超时。
+>
+> **遗留**：三类导出的**单元测试**仍未补（#59 产物第 1 项），归 G 收口。
 
 ### 7. 核心端点 JSON 示例
 

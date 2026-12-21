@@ -132,6 +132,8 @@ SELECT COUNT(*) FROM (SELECT student_id FROM admission_result WHERE run_id=1
 
 ## 五、导出性能（15 万 run）
 
+> **格式口径（2026-12-21 A 拍定）**：三类导出统一输出 **`.xlsx`**，不再提供 CSV 变体。#59 原文写「CSV 优先 + UTF-8 BOM」，改用 xlsx 的理由见 `docs/contracts/api-contract.md` §6 口径说明（xlsx 天然规避编码乱码、数值列可直接在 Excel 求和）。
+
 | 导出类型 | HTTP | 耗时 | 文件大小 | 文件有效性 |
 |---|---|---|---|---|
 | `results`（录取名单） | 200 | **5,290 ms** | 3,533,191 B | ☑ 有效 xlsx（9 个 zip 条目） |
