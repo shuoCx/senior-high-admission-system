@@ -1,6 +1,11 @@
-# 预期结果（pre-test-v1 封版）
+# 预期结果（pre-test-v1.1 修订封版）
 
 **E（测试①·人工预期）· 任务 #24 / #29 产物**
+
+> **版本记录**：`pre-test-v1`（`879e535`，2026-12-13）为最初人工推演版，**保留不动**；
+> 2026-12-21 A 在 #76（`ed1f2fe`）按 R-L04 补齐「转出」项并重算 13 份 CSV 后，E 复核并补打
+> **`pre-test-v1.1`（`ed1f2fe`）**。修正依据规则 R-L04，不是用引擎输出反填；详见
+> `docs/walkthrough/W17-预期数据修订记录.md`。
 
 本目录是「预期侧」的唯一数据源：W15 对答案时，把引擎实际输出与这里的 CSV 逐行比，差异写进
 `docs/walkthrough/W15-对答案记录.md`。
@@ -8,7 +13,7 @@
 - 推演依据：`docs/rules.md` v2.0（73 条规则）+ `docs/engine/engine-design.md`（轮次坐标、排序键）
 - 推演文档：`docs/walkthrough/E-12场景人工推演.md`（逐轮手算表，含每个场景的输入与结论）
 - 输入数据：`docs/dataset/ds-00.json`、`docs/dataset/scenes/sc-01.json ~ sc-12.json`
-- 封版标记：`git tag pre-test-v1`
+- 封版标记：`git tag pre-test-v1`（原始版）、`git tag pre-test-v1.1`（当前最终版）
 
 ## 文件
 
