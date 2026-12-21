@@ -2,13 +2,13 @@
   <div class="data-view">
     <h2>数据管理</h2>
     <el-alert
-    v-if="isMock"
-    title="当前为 mock 演示数据，真实接口待联调"
-    type="warning"
-    show-icon
-    :closable="false"
-    style="margin-bottom: 16px;"
-    />
+  v-if="isMock"
+  title="界面示意（mock），非 E 封版 SC 验收证据；最终以真实 run 环境截图为准"
+  type="warning"
+  show-icon
+  :closable="false"
+  style="margin-bottom: 16px;"
+/>
     <el-tabs v-model="activeTab" type="border-card">
       
       <!-- 1. 学生管理 -->
