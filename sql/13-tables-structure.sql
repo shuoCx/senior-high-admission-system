@@ -28,7 +28,7 @@ CREATE TABLE `admission_log` (
   `junior_id` varchar(16) DEFAULT NULL COMMENT '仅二批',
   `student_id` bigint NOT NULL COMMENT '考生',
   `action` tinyint NOT NULL COMMENT '1=录取 2=跳过',
-  `reason` varchar(64) DEFAULT NULL COMMENT '跳过原因：名额已满/低于控制线/资格不符/前批已录取',
+  `reason` varchar(64) DEFAULT NULL COMMENT '跳过原因：名额已满/不在自招资格名单/未达计划控制线（不含低于控制线/前批已录取，见契约 §7.2.1）',
   `balance_after` smallint NOT NULL COMMENT '当时余额（决策 4）',
   `last_admitted_info` varchar(128) DEFAULT NULL COMMENT '末位考生信息（落选解释证据）',
   PRIMARY KEY (`id`),

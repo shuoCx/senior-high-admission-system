@@ -5,6 +5,7 @@ import com.gzhu.admission.dto.AdmissionExportRowDTO;
 import com.gzhu.admission.dto.AdmissionInfoDTO;
 import com.gzhu.admission.dto.BatchStatDTO;
 import com.gzhu.admission.dto.CategoryStatDTO;
+import com.gzhu.admission.dto.EarlierBatchAdmittedDTO;
 import com.gzhu.admission.dto.InvertedCompareDTO;
 import com.gzhu.admission.dto.JuniorQuotaDTO;
 import com.gzhu.admission.dto.JuniorStudentDTO;
@@ -245,6 +246,44 @@ public interface StatsMapper {
             + "ORDER BY l.seq ASC")
     List<TraceItemDTO> selectStudentTrace(@Param("runId") Long runId,
                                           @Param("studentId") Long studentId);
+
+    /**
+     * 本次运行的最低控制线 L（从 params_json 存档读取，R-J01）。
+     *
+     * <p>落选解释「低于控制线」不能依赖 skip 日志：FAQ-04 已裁决低于 L 的考生
+     * 不进候选池、不写 skip 日志，因此该原因只能由查询侧按本次 run 的 L 实时判定。</p>
+     *
+     * <p>params_json 由投档执行层写入，形如 {@code {"g1":712,"delta":40,"l":492}}；
+     * 历史 run 若该字段为空返回 null，调用方须容忍。</p>
+     */
+    @Select("SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(params_json, '$.l')) AS SIGNED) "
+            + "FROM simulation_run WHERE run_id = #{runId}")
+    Integer selectRunMinLine(@Param("runId") Long runId);
+
+    /**
+     * 某计划下因「前批已录取」而退出的考生（R-H01，契约 §7.4 earlierBatchAdmitted）。
+     *
+     * <p>按 R-H01，考生一旦被前批录取即锁定并退出后续批次；这类考生在后续批次的
+     * 投档中被静默跳过、<b>不写 skip 日志</b>（与 E 封版预期一致，如 SC-08 的 S01
+     * 在一批 1101 录取后，其二批 1201 / 三批 1301 志愿均无跳过行）。
+     * 因此「前批已录取」无法从日志得出，只能由本查询实时推导：
+     * 「报考了该计划所在学校同一批次的志愿」且「已被更早批次录取」。</p>
+     */
+    @Select("SELECT s.student_id, s.name, s.total_score AS score, s.tie_rank, "
+            + "r.batch AS earlier_batch, h.name AS earlier_school_name "
+            + "FROM application a "
+            + "JOIN admission_plan p ON p.plan_id = #{planId} "
+            + "                    AND a.target_school_id = p.high_school_id "
+            + "                    AND a.batch = p.batch "
+            + "JOIN student s ON s.student_id = a.student_id "
+            + "JOIN admission_result r ON r.run_id = #{runId} "
+            + "                       AND r.student_id = a.student_id "
+            + "                       AND r.batch < p.batch "
+            + "JOIN admission_plan ep ON ep.plan_id = r.plan_id "
+            + "JOIN high_school h ON h.school_id = ep.high_school_id "
+            + "ORDER BY s.total_score DESC, s.tie_rank ASC")
+    List<EarlierBatchAdmittedDTO> selectEarlierBatchAdmitted(@Param("runId") Long runId,
+                                                            @Param("planId") Long planId);
 
     /** 计划录取名单（按 admitSeq 升序）。 */
     @Select("SELECT r.student_id, s.name, s.total_score AS score, s.tie_rank, "

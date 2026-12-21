@@ -105,8 +105,28 @@
 | studentId / name / juniorName / score / tieRank | S001 / 小H / 育才中学 / 705 / 288 |
 | admitted | true / false |
 | admission{schoolName, batch, choiceOrder, admitSeq} | 真光中学 / 3 / 4 / 1024（未录取时为 null） |
-| trace[逐轮记录] | 每轮：{batch, gradLevel, choiceRound, targetSchool, action(录取/跳过), reason?, balanceAfter, lastAdmittedInfo?}——落选四类解释的原始证据 |
-| unadmittedReason | 低于控制线 / 名额已满 / 资格不符 / 前批已录取 / null |
+| trace[逐轮记录] | 每轮：{batch, gradLevel, choiceRound, targetSchool, action(录取/跳过), reason?, balanceAfter, lastAdmittedInfo?}——投档决策的原始证据；未被投档的批次不产生记录（见下方口径说明） |
+| unadmittedReason | 低于控制线 / 名额已满 / 资格不符 / 前批已录取 / null（取值口径见下方说明） |
+
+##### 7.2.1 落选原因口径（unadmittedReason）
+
+契约承诺五类，但**投档日志（admission_log）并不覆盖全部五类**——因为「低于控制线」与「前批已录取」
+这两类考生**从未产生过投档决策**，故不写 skip 日志（FAQ-04 已裁决；E 封版预期一致，如
+SC-11 全场零日志、SC-08 的 S01 在一批录取后其二/三批志愿无跳过行）。因此服务端按下表
+**推导**取值，日志 reason 仅在日志确实存在时采用，且**原样透传不二次归并**，
+以保证 reason 与「当时余额 / 末位考生信息」同源可追溯。
+
+| 取值 | 判定来源 | 说明 |
+|---|---|---|
+| `null` | — | 已录取（admitted=true）时恒为 null；或该考生无任何投档痕迹 |
+| `低于控制线` | 服务端实时判定 | `score < 本次 run 的 L`（L 取自 `simulation_run.params_json`，R-J01）。**不依赖日志**（FAQ-04：低于 L 不进候选池、不写 skip 日志） |
+| `名额已满` | 日志 `admission_log.reason` | 取该考生**最后一条 action=2 的跳过记录**的 reason 原值。此类判定依赖时序与余额，无法事后重算，故以日志为唯一数据源 |
+| `资格不符` | 日志 `admission_log.reason` | 同上，日志原文为「不在自招资格名单」（一批自招资格校验，R-F01） |
+| `前批已录取` | 服务端实时判定（**计划维度**） | 按 R-H01，考生被前批录取即锁定退出后续批次，在后续批次被静默跳过、不写日志。该原因**在考生查询端点不可达**（前批已录取者 `admitted=true`，此时 unadmittedReason 为 null），而应体现在**计划维度**：见 §7.4 计划录取名单的 `earlierBatchAdmitted` |
+
+> **关于「未达计划控制线」**：一/二批存在**计划控制线**（`admission_plan.control_line`，R-F02，
+> 须严格大于），与「低于控制线」（全市最低控制线 L，R-B06）是两回事。日志原文为
+> 「未达计划控制线（须严格大于 N）」，属于日志直取类，原样透传，不归并入「低于控制线」。
 
 #### 7.3 对照实验 GET /api/runs/1/compare/2
 
@@ -117,6 +137,15 @@
 | unchangedCount | 两次结果一致的考生数 |
 | planDiff[{planId, runA{admittedCount,remaining}, runB{...}}] | 计划层面差异 |
 
-#### 7.4 CRUD 模板（其余实体类推）
+#### 7.4 计划录取名单 GET /api/runs/1/plans/101/admissions
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| planId / schoolName / batch / category | 101 / 真光中学 / 3 / 3 |
+| initialQuota / transferredIn / admittedCount / remaining | 60 / 5 / 62 / 3 |
+| admissions[{studentId, name, score, tieRank, choiceOrder, admitSeq}] | 录取名单（按 admitSeq 升序） |
+| earlierBatchAdmitted[{studentId, name, score, tieRank, earlierBatch, earlierSchoolName}] | **报考本计划但因「前批已录取」而退出**的考生（R-H01；按分数降序）。这类考生投档时被静默跳过、不写 skip 日志，故只能由服务端实时推导——用于回答「为何本计划没录到某高分考生」 |
+
+#### 7.5 CRUD 模板（其余实体类推）
 
 `GET /api/data/students?page=1&size=20&keyword=` → data{list[{id,name,juniorId,totalScore,tieRank}],total}；`POST /api/data/students` 请求体即实体字段 JSON，校验失败返回 `{code:1002, message:'非法分数：790 超出上限'}`（字段级错误明细放 data.errors[]）。其余五类实体同构，字段见数据库设计说明。

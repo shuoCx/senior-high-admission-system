@@ -24,6 +24,7 @@
 | FAQ-04（OPEN-04） | R-B06 | 低于 L 的考生**不写 skip 日志**，不进候选池 | 2026-12-15 |
 | FAQ-05（OPEN-05） | 决策 4 / S2 | 一批被筛掉的考生，skip 的「当时余额」记**筛除时**（投档前） | 2026-12-15 |
 | FAQ-06（OPEN-06） | R-H03 / H08 | 二批结转的 `from_plan_id` 记**父计划 1200**，明细放 `transfer_detail` | 2026-12-15 |
+| FAQ-07 | 契约 §7.2 / R-B06 / R-H01 | `unadmittedReason` 五类中「低于控制线」「前批已录取」**不写日志，由服务端实时判定** | 2026-12-21 |
 
 > 括号内的 OPEN-xx 为原编号（`docs/walkthrough/E-12场景人工推演.md` 第六节）。
 
@@ -92,6 +93,18 @@
 | 兼容性 | F 的 `SystemInvariants.checkQuotaConservation()` 已加特判（`batch2ParentSchools`）允许二批父计划作为结转来源；C 的 `StateWriterImpl.doTransfer()` 只校验去向行存在、不校验来源——三方已兼容 |
 | 落地 | `docs/expected-results/scene-06.csv`（结转 1 条、来源 1200、金额 2、明细 J01 1 + J02 1） |
 | 裁决人/日期 | A / 2026-12-15 |
+
+### FAQ-07 ｜落选原因五类中，哪些必须写 skip 日志
+
+| 项 | 内容 |
+|---|---|
+| 歧义点 | 契约 §7.2 承诺 `unadmittedReason` 取「低于控制线 / 名额已满 / 资格不符 / 前批已录取 / null」五类之一，但未说明这五类与 `admission_log.reason` 的对应关系——而日志实际只写出三类 |
+| 裁决 | **日志只覆盖三类**（名额已满 / 不在自招资格名单 / 未达计划控制线），reason **原样透传不二次归并**；其余两类由服务端**实时判定**：「低于控制线」按 `score < 本次 run 的 L`（L 取自 `simulation_run.params_json`），「前批已录取」按前批录取记录推导 |
+| 依据 | 延续 FAQ-04 的口径一致性——低于 L 的考生从未进入候选池、「前批已录取」的考生在后续批次被静默跳过（R-H01），二者**均未产生投档决策**，写 skip 属于凭空造日志；且这两类判定不依赖时序与余额，可由数据实时重算，与日志的三类（必须依赖当时余额）性质不同 |
+| 影响 | 「前批已录取」在**考生查询端点不可达**（该类考生 `admitted=true`，此时 `unadmittedReason` 为 null），改由**计划维度**承载：`GET /api/runs/{id}/plans/{pid}/admissions` 新增 `earlierBatchAdmitted` 列表 |
+| 落地 | `docs/contracts/api-contract.md` §7.2.1（口径表）、§7.4（计划名单）；`ResultQueryService.deriveUnadmittedReason()`；`StatsMapper.selectRunMinLine()` / `selectEarlierBatchAdmitted()` |
+| 兼容性 | E 封版预期**不受影响**：SC-11（全场低于 L）零日志行、SC-12（491 分 S07 无日志）、SC-08（S01 一批录取后二/三批志愿无跳过行）均与本裁决一致，12 场景基线测试保持全绿 |
+| 裁决人/日期 | A / 2026-12-21 |
 
 ## 四、遗留歧义（待后续裁决）
 
