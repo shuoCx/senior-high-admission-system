@@ -48,6 +48,7 @@
           <el-table-column prop="planId" label="计划ID" width="100" />
           <el-table-column prop="initialQuota" label="初始名额" width="100" />
           <el-table-column prop="transferredIn" label="转入名额" width="100" />
+          <el-table-column prop="transferredOut" label="转出名额" width="100" />
           <el-table-column prop="admittedCount" label="已录取数" width="100" />
           <el-table-column prop="remaining" label="剩余余额" width="100" />
         </el-table>

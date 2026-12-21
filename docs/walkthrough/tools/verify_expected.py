@@ -5,8 +5,9 @@
 本脚本把 12 份 CSV 当成「黑盒数据」重新检查一遍，保证封版内容自身自洽：
 
   1. 每名考生最多 1 条录取记录（R-L01）
-  2. 每计划 已录 与录取行数一致，且 初始+转入−已录=剩余（R-L02/L04）
+  2. 每计划 已录 与录取行数一致，且 初始+转入−转出−已录=剩余（R-L02/L04）
   3. 结转行：每来源计划 1 条；金额 = 明细之和；与去向计划「转入」一致（R-H03/H08）
+  3b. 来源侧「转出」与结转流水一致（v1.1：二批按名额行×初中归属）
   4. 轮次坐标单调：批次不减；批次内 (grad, choice) 不减（R-E02/E03）
   5. 余额连续：录取后余额恰为上一次−1，跳过行余额不变（P3 契约「当时余额」）
   6. 汇总行：录取人数 = 录取行数；结转条数 = 结转行数（R-L05）
@@ -17,15 +18,41 @@
 """
 import csv
 import glob
+import json
 import os
 import re
 import sys
 
 EXPECTED = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "expected-results"))
+DATASET = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dataset"))
 
-RE_SETTLE = re.compile(r"初始 (\d+) 转入 (\d+) 已录 (\d+)")
+RE_SETTLE = re.compile(r"初始 (\d+) 转入 (\d+) 转出 (\d+) 已录 (\d+)")
 RE_TRANSFER = re.compile(r"来源 (\d+)，金额 (\d+)，明细 (.*)")
 RE_DETAIL = re.compile(r"(J\d+) (\d+)")
+
+
+def load_quota_parent_map(scene_id):
+    """读数据集 JSON，返回 名额行planId -> 父计划planId。
+
+    二批余额行按「高中×初中」拆在名额行编号上（如 1201/1202），
+    而结转流水的来源记的是父计划（如 1200，FAQ-06 已裁决），
+    故校验「转出量」时必须借助数据集 JSON 把名额行归属到父计划。
+    """
+    if scene_id == "DS-00":
+        path = os.path.join(DATASET, "ds-00.json")
+    else:
+        path = os.path.join(DATASET, "scenes", scene_id.lower() + ".json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except (ValueError, OSError):
+        return {}
+    out = {}
+    for p in data.get("plans", []):
+        if p.get("batch") == 2 and p.get("juniorId") and p.get("parentPlanId"):
+            out[p["planId"]] = p["parentPlanId"]
+    return out
 
 
 def check(path):
@@ -38,6 +65,10 @@ def check(path):
     settles = [r for r in rows if r["记录类型"] == "计划结算"]
     summary = [r for r in rows if r["记录类型"] == "汇总"]
     votes = [r for r in rows if r["记录类型"] == "投档"]
+
+    # 场景编号来自 CSV 的「场景」列，用于查数据集 JSON 里的名额行→父计划映射
+    scene_id = (rows[0].get("场景") or "").strip() if rows else ""
+    quota_parent = load_quota_parent_map(scene_id)
 
     # 1. R-L01 每人最多一条录取
     seen = {}
@@ -55,11 +86,13 @@ def check(path):
         if not m:
             errs.append("结算行原因格式不符：计划 %s %r" % (s["计划编号"], s["原因"]))
             continue
-        init, tin, admitted = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        init, tin, tout, admitted = (int(m.group(1)), int(m.group(2)),
+                                     int(m.group(3)), int(m.group(4)))
         remain = int(s["当时余额"])
-        if init + tin - admitted != remain:
-            errs.append("R-L04 守恒破坏：计划 %s/%s %d+%d−%d≠%d"
-                        % (s["计划编号"], s["名额行初中"], init, tin, admitted, remain))
+        # R-L04：初始名额＋转入−转出＝已录取人数＋剩余人数（转出项不可缺）
+        if init + tin - tout - admitted != remain:
+            errs.append("R-L04 守恒破坏：计划 %s/%s %d+%d−%d−%d≠%d"
+                        % (s["计划编号"], s["名额行初中"], init, tin, tout, admitted, remain))
         got = sum(1 for a in admissions
                   if a["计划编号"] == s["计划编号"] and a["名额行初中"] == s["名额行初中"])
         if got != admitted:
@@ -89,6 +122,36 @@ def check(path):
     if len(froms) != len(set(froms)):
         errs.append("R-H08 同一来源计划出现多条结转")
 
+    # 3b. 来源侧转出量必须与结转流水一致（R-L04 转出项，v1.1）
+    #     一批结转：来源计划行（无名额行初中）转出 = 结转金额
+    #     二批结转：来源是父计划，余额行按名额行拆开，逐初中明细转出
+    out_expected = {}
+    for t in transfers:
+        m = RE_TRANSFER.search(t["原因"] or "")
+        if not m:
+            continue
+        src, amount, det = int(m.group(1)), int(m.group(2)), m.group(3)
+        ds = RE_DETAIL.findall(det)
+        if ds:
+            for j, a in ds:
+                out_expected[(src, j)] = out_expected.get((src, j), 0) + int(a)
+        else:
+            out_expected[(src, "")] = out_expected.get((src, ""), 0) + amount
+    for s in settles:
+        m = RE_SETTLE.search(s["原因"] or "")
+        if not m:
+            continue
+        plan = int(s["计划编号"])
+        junior = s["名额行初中"] or ""
+        tout = int(m.group(3))
+        # 二批的余额行是名额行（带初中），结转流水来源记的是父计划 → 借数据集 JSON 归父
+        # 父计划上的转出量归属到其名下每个名额行的「初中」维度
+        parent = quota_parent.get(plan)
+        want = out_expected.get((parent, junior), 0) if parent is not None \
+            else out_expected.get((plan, junior), 0)
+        if tout != want:
+            errs.append("R-L04 转出量不符：计划 %s/%s 转出 %d，结转流水应为 %d"
+                        % (plan, junior, tout, want))
     # 4. 轮次坐标单调（R-E02/E03）
     last = (0, -1, -1)
     for r in votes:

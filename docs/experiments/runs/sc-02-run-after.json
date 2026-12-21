@@ -112,6 +112,7 @@
     "schoolName" : "广州市第一中学",
     "initialQuota" : 1,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 1,
     "remaining" : 0,
     "admittedStudentIds" : [ "S02" ]
@@ -124,6 +125,7 @@
     "schoolName" : "广州市第七中学",
     "initialQuota" : 1,
     "transferredIn" : 0,
+    "transferredOut" : 0,
     "admittedCount" : 1,
     "remaining" : 0,
     "admittedStudentIds" : [ "S03" ]

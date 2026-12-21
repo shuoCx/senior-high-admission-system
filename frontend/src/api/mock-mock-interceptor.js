@@ -172,8 +172,8 @@ export const setupMock = (axiosInstance) => {
       const mockData = {
         code: 0,
         data: [
-          { planId: 101, initialQuota: 50, transferredIn: 10, admittedCount: 55, remaining: 5 },
-          { planId: 102, initialQuota: 100, transferredIn: 0, admittedCount: 100, remaining: 0 }
+          { planId: 101, initialQuota: 50, transferredIn: 10, transferredOut: 0, admittedCount: 55, remaining: 5 },
+          { planId: 102, initialQuota: 100, transferredIn: 0, transferredOut: 100, admittedCount: 100, remaining: 0 }
         ]
       }
       config.adapter = createMockAdapter(mockData, config)

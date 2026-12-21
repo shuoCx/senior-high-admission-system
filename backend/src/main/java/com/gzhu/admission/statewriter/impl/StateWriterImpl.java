@@ -133,6 +133,7 @@ public class StateWriterImpl implements StateWriter {
             row.setJuniorId(init.getJuniorId());
             row.setInitialQuota(init.getInitialQuota());
             row.setTransferredIn(0);
+            row.setTransferredOut(0);
             row.setAdmittedCount(0);
             row.setRemaining(init.getInitialQuota());
             try {
@@ -252,6 +253,7 @@ public class StateWriterImpl implements StateWriter {
             for (TransferBatchDetail d : details) {
                 TransferDetail row = new TransferDetail();
                 row.setTransferId(transferLog.getTransferId());
+                row.setPlanId(d.getPlanId());
                 row.setJuniorId(d.getJuniorId());
                 row.setAmount(d.getAmount());
                 transferDetailMapper.insert(row);
@@ -269,6 +271,44 @@ public class StateWriterImpl implements StateWriter {
         if (updated == 0) {
             throw new StateWriteException("结转落库失败：三批统招余额行不存在"
                     + " (runId=" + runId + ", toPlanId=" + toPlanId + ")");
+        }
+
+        // 4. from 计划余额转出（R-L04 守恒式含转出项）：
+        //    来源行 transferred_out += amount、remaining -= amount，
+        //    使「初始＋转入−转出＝已录取＋剩余」在结转后依然成立。
+        //    一批结转（details 为空）：来源是普通计划行，junior_id 为 NULL，更新整行；
+        //    二批结转（details 非空）：来源是父计划，但余额行按「高中×初中」拆分，
+        //    故逐条明细按 junior_id 精确定位对应初中行（R-H03）。
+        if (details != null && !details.isEmpty()) {
+            for (TransferBatchDetail d : details) {
+                // 明细带名额行编号时按名额行精确定位；为空时回退父计划号
+                Long rowPlanId = d.getPlanId() != null ? d.getPlanId() : fromPlanId;
+                LambdaUpdateWrapper<RunPlanBalance> fromUw = new LambdaUpdateWrapper<>();
+                fromUw.eq(RunPlanBalance::getRunId, runId)
+                      .eq(RunPlanBalance::getPlanId, rowPlanId)
+                      .eq(RunPlanBalance::getJuniorId, d.getJuniorId())
+                      .setSql("transferred_out = transferred_out + {0}, remaining = remaining - {1}",
+                              d.getAmount(), d.getAmount());
+                int fromUpdated = balanceMapper.update(null, fromUw);
+                if (fromUpdated == 0) {
+                    throw new StateWriteException("结转落库失败：二批来源余额行不存在"
+                            + " (runId=" + runId + ", rowPlanId=" + rowPlanId
+                            + ", fromPlanId=" + fromPlanId
+                            + ", juniorId=" + d.getJuniorId() + ")");
+                }
+            }
+        } else {
+            LambdaUpdateWrapper<RunPlanBalance> fromUw = new LambdaUpdateWrapper<>();
+            fromUw.eq(RunPlanBalance::getRunId, runId)
+                  .eq(RunPlanBalance::getPlanId, fromPlanId)
+                  .isNull(RunPlanBalance::getJuniorId)
+                  .setSql("transferred_out = transferred_out + {0}, remaining = remaining - {1}",
+                          amount, amount);
+            int fromUpdated = balanceMapper.update(null, fromUw);
+            if (fromUpdated == 0) {
+                throw new StateWriteException("结转落库失败：来源余额行不存在"
+                        + " (runId=" + runId + ", fromPlanId=" + fromPlanId + ")");
+            }
         }
         log.info("结转落库：runId={}, fromPlanId={}, toPlanId={}, amount={}", runId, fromPlanId, toPlanId, amount);
     }
@@ -292,10 +332,16 @@ public class StateWriterImpl implements StateWriter {
         for (RunPlanBalance row : rows) {
             int admitted = nvl(row.getAdmittedCount());
             int transferred = nvl(row.getTransferredIn());
-            int expectedRemaining = row.getInitialQuota() + transferred - admitted;
+            int transferredOut = nvl(row.getTransferredOut());
+            // R-L04：初始名额＋转入−转出＝已录取人数＋剩余人数（转出项不可缺，
+            // 否则一/二批结转后来源余额不归零，复核因公式缺项而无法发现）
+            int expectedRemaining = row.getInitialQuota() + transferred - transferredOut - admitted;
             if (row.getRemaining() == null || row.getRemaining() != expectedRemaining) {
                 throw new StateWriteException("R-L04 名额守恒被破坏：planId=" + row.getPlanId()
                         + ", juniorId=" + row.getJuniorId()
+                        + ", 初始=" + row.getInitialQuota()
+                        + ", 转入=" + transferred + ", 转出=" + transferredOut
+                        + ", 已录=" + admitted
                         + ", remaining=" + row.getRemaining() + ", 期望=" + expectedRemaining);
             }
             if (admitted > row.getInitialQuota() + transferred) {

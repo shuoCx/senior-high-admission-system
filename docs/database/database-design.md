@@ -122,10 +122,18 @@
 | junior_id      | VARCHAR(16) NULL FK→JuniorSchool | 仅二批子计划使用          |
 | initial_quota  | SMALLINT                         | 初始名额（运行开始时快照）     |
 | transferred_in | SMALLINT                         | 转入数（仅三批，R-H06）    |
+| transferred_out | SMALLINT                        | 转出数（一/二批结转走的名额，R-H02/H03） |
 | admitted_count | SMALLINT                         | 已录取数（四批不维护，裁决 #2） |
 | remaining      | SMALLINT                         | 计划余额              |
 
-> 约束：UNIQUE(run_id, plan_id, junior_id 空值合并列)；CHECK(remaining = initial_quota + transferred_in − admitted_count)——守恒（R-L04）；CHECK(admitted_count ≤ initial_quota + transferred_in)——不超额（R-L02）。提示文件的五张分批余额表统一为本表。
+> 约束：UNIQUE(run_id, plan_id, junior_id 空值合并列)；CHECK(remaining = initial_quota + transferred_in − transferred_out − admitted_count)——守恒（R-L04）；CHECK(admitted_count ≤ initial_quota + transferred_in)——不超额（R-L02）。提示文件的五张分批余额表统一为本表。
+>
+> **transferred_out 的引入（v1.1）**：原表只有 transferred_in，CHECK 写作 `remaining = initial_quota + transferred_in − admitted_count`，
+> 与 `docs/rules.md` R-L04「初始名额＋转入−转出＝已录取人数＋剩余人数」不一致——**转出项无处表达**，
+> 导致一/二批结转后来源计划余额不归零（实测一批 40 个名额全部结转，仍显示剩余 40），
+> R-L04 在真实数据中即已违反，且 finish 复核因公式缺项而无法发现。
+> 本次补 `transferred_out` 列并把 CHECK 补齐转出项：结转时来源行 `transferred_out += amount, remaining -= amount`，
+> 去向行 `transferred_in += amount, remaining += amount`，两侧同时更新以维持 CHECK 恒等式（R-H08 幂等由 UNIQUE(run_id, from_plan_id) 兜底）。
 
 ### 3.3 AdmissionResult 录取结果
 
@@ -170,10 +178,17 @@
 | TransferLog.to_plan_id     | BIGINT FK      | 去向：本校三批统招（R-H02/H03） |
 | TransferLog.amount         | SMALLINT       | 结转名额数                |
 | TransferDetail.transfer_id | BIGINT FK      | 明细行（仅二批）             |
+| TransferDetail.plan_id     | BIGINT NULL    | 名额行编号（定位来源余额行用；NULL 表示余额行落在父计划上） |
 | TransferDetail.junior_id   | VARCHAR(16) FK | 初中                   |
 | TransferDetail.amount      | SMALLINT       | 该初中剩余名额（汇总证据链）       |
 
 > 约束：UNIQUE(run_id, from_plan_id)——结转幂等，每来源计划每运行只转一次（R-H08）；UNIQUE(transfer_id, junior_id)。
+>
+> **TransferDetail.plan_id 的引入（v1.1）**：二批的余额行按「高中×初中」拆在**名额行自己的编号**上（如 1201/1202），
+> 而结转流水的 `from_plan_id` 记的是**父计划号**（如 1200，FAQ-06 已裁决）——
+> 仅凭「父计划号 + 初中」定位不到来源余额行，来源侧的 `transferred_out` 更新会失败。
+> 故明细行必须带上名额行编号，才能精确执行「来源行转出 + 余额归零」。
+> 为 null 时落库侧回退用父计划号定位（余额行直接落在父计划上的场景）。
 
 ## 五、规则到约束的映射
 

@@ -29,6 +29,9 @@ public class PlanStatDTO {
     /** 转入数（仅三批） */
     private Integer transferredIn;
 
+    /** 转出数（一/二批结转走的名额；结转后来源计划余额归零，R-L04） */
+    private Integer transferredOut;
+
     /** 已录取数 */
     private Integer admittedCount;
 
