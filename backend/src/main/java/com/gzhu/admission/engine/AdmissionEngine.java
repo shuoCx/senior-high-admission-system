@@ -162,8 +162,11 @@ public class AdmissionEngine {
      * 投档开始前的输入校验，按技术方案 §6 的五个枚举逐一对应：
      * 重复考生 / 非法分数 / 重复志愿 / 无效计划 / 重复同分序号。
      * 任一不通过即抛 {@link EngineException}，中止整个 run（R-I06）。
+     *
+     * <p>对装配层公开：{@code RunExecutionService} 在创建 simulation_run 之前先调用本方法，
+     * 保证「校验不通过 → 不启动投档 → 不留下运行记录」（R-I06）。</p>
      */
-    void validate(RunContext ctx) {
+    public void validate(RunContext ctx) {
         List<StudentDTO> students = ctx.getStudents() == null ? List.of() : ctx.getStudents();
         List<PlanDTO> plans = ctx.getPlans() == null ? List.of() : ctx.getPlans();
         List<ChoiceDTO> choices = ctx.getChoices() == null ? List.of() : ctx.getChoices();
