@@ -1,8 +1,11 @@
 #requires -version 5.1
 # ---------------------------------------------------------------------------
 # One-click launcher (Windows PowerShell 5.1)
+#   Usage:
+#     .\start.ps1                  # load small sample data (default)
+#     .\start.ps1 -Profile large   # load 150k-scale data (sql/03-sample-data-large.sql)
 #   1) check java / mvn / node / npm / mysql
-#   2) run sql/01-schema.sql -> sql/02-init-data.sql -> sql/03-sample-data.sql
+#   2) run sql/01-schema.sql -> sql/02-init-data.sql -> sql/03-sample-data[-large].sql
 #   3) start backend  : mvn -f backend/pom.xml spring-boot:run
 #   4) start frontend : npm --prefix frontend install (first run) + run dev
 #
@@ -12,6 +15,11 @@
 #
 # Re-runnable: 01-schema uses IF NOT EXISTS and 03-sample-data starts with DELETE.
 # ---------------------------------------------------------------------------
+param(
+    [ValidateSet('small', 'large')]
+    [string]$Profile = 'small'
+)
+
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -64,13 +72,15 @@ function Invoke-SqlFile {
     }
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $Root 'sql/03-sample-data.sql'))) {
-    throw 'sql/03-sample-data.sql not found. Generate it first with com.gzhu.admission.generator.DataGenerator.'
+$DataSql = if ($Profile -eq 'large') { 'sql/03-sample-data-large.sql' } else { 'sql/03-sample-data.sql' }
+if (-not (Test-Path -LiteralPath (Join-Path $Root $DataSql))) {
+    throw "$DataSql not found. Generate it first (see README.md / docs/deploy.md; generator profile: $Profile)."
 }
 
+Write-Host "[data] profile=$Profile -> $DataSql"
 Invoke-SqlFile 'sql/01-schema.sql'
 Invoke-SqlFile 'sql/02-init-data.sql'
-Invoke-SqlFile 'sql/03-sample-data.sql'
+Invoke-SqlFile $DataSql
 
 # ---------------------------------------------------------------------------
 # Backend (background window keeps its logs visible)
