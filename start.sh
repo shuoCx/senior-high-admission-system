@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # One-click launcher (optional, macOS/Linux/Git Bash)
+#   Usage:
+#     ./start.sh                    # load small sample data (default)
+#     ./start.sh --profile large    # load 150k-scale data (sql/03-sample-data-large.sql)
 #   1) check java / mvn / node / npm / mysql
-#   2) run sql/01-schema.sql -> sql/02-init-data.sql -> sql/03-sample-data.sql
+#   2) run sql/01-schema.sql -> sql/02-init-data.sql -> sql/03-sample-data[-large].sql
 #   3) start backend and frontend in the background
 #
 # Database password: MYSQL_PWD environment variable, otherwise masked prompt.
@@ -12,6 +15,36 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
+
+PROFILE="small"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --profile|-Profile|-p)
+            if [ $# -lt 2 ]; then
+                echo "Missing value for $1 (expected small or large)" >&2
+                exit 1
+            fi
+            PROFILE="$2"
+            shift 2
+            ;;
+        --profile=*)
+            PROFILE="${1#*=}"
+            shift
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            echo "Usage: $0 [--profile small|large]" >&2
+            exit 1
+            ;;
+    esac
+done
+case "$PROFILE" in
+    small|large) ;;
+    *)
+        echo "Invalid profile: $PROFILE (expected small or large)" >&2
+        exit 1
+        ;;
+esac
 
 for cmd in java mvn node npm mysql; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -40,14 +73,19 @@ run_sql() {
     mysql --default-character-set=utf8mb4 -u root -e "source \"$ROOT/$file\""
 }
 
-if [ ! -f "$ROOT/sql/03-sample-data.sql" ]; then
-    echo "sql/03-sample-data.sql not found. Run com.gzhu.admission.generator.DataGenerator first." >&2
+DATA_SQL="sql/03-sample-data.sql"
+if [ "$PROFILE" = "large" ]; then
+    DATA_SQL="sql/03-sample-data-large.sql"
+fi
+if [ ! -f "$ROOT/$DATA_SQL" ]; then
+    echo "$DATA_SQL not found. Generate it first (see README.md / docs/deploy.md; generator profile: $PROFILE)." >&2
     exit 1
 fi
 
+echo "[data] profile=$PROFILE -> $DATA_SQL"
 run_sql sql/01-schema.sql
 run_sql sql/02-init-data.sql
-run_sql sql/03-sample-data.sql
+run_sql "$DATA_SQL"
 
 echo "[backend] mvn -f backend/pom.xml spring-boot:run"
 mvn -f backend/pom.xml spring-boot:run &

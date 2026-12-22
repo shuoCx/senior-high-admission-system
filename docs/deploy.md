@@ -48,12 +48,20 @@ $env:MYSQL_PWD = "你的密码"
 .\start.ps1
 ```
 
+默认加载小数据集（`sql/03-sample-data.sql`）。如需加载 15 万规模数据，先生成 `sql/03-sample-data-large.sql`（见第五节），再执行：
+
+```powershell
+.\start.ps1 -Profile large
+```
+
+Linux / macOS / Git Bash 使用 `./start.sh`，默认 small，`./start.sh --profile large` 加载大数据集；`start.bat -Profile large` 会把参数透传给 `start.ps1`。
+
 如果不设 `MYSQL_PWD`，脚本会用隐藏输入提示你输入口令（不会回显、不落盘）。
 
 脚本依次完成：
 
 1. 检查 `java / mvn / node / npm / mysql` 是否存在；
-2. 按 `sql/01-schema.sql` → `sql/02-init-data.sql` → `sql/03-sample-data.sql` 建库、建表、导入数据；
+2. 按 `sql/01-schema.sql` → `sql/02-init-data.sql` → `sql/03-sample-data.sql`（`-Profile large` 时为 `sql/03-sample-data-large.sql`）建库、建表、导入数据；
 3. 新窗口启动后端 `mvn -f backend/pom.xml spring-boot:run`；
 4. 首次运行自动 `npm --prefix frontend install`，然后启动前端 `npm run dev`。
 
@@ -130,6 +138,14 @@ mvn -f backend/pom.xml -q compile exec:java `
 
 ```powershell
 mysql --default-character-set=utf8mb4 -uroot -p < sql/03-sample-data-large.sql
+```
+
+也可以生成大脚本后直接用一键脚本加载（无需手工导入）：
+
+```powershell
+.\start.ps1 -Profile large      # Windows PowerShell
+./start.sh --profile large      # Linux / macOS / Git Bash
+start.bat -Profile large        # Windows 批处理（透传参数给 start.ps1）
 ```
 
 落库后校验结果见「九、部署实测记录」（行数、外键孤儿数、边界考生数均为实测值）。
@@ -228,7 +244,10 @@ curl.exe -OJ "http://localhost:8080/api/runs/1/export?type=reasons"
 | 生成器 large 档 | 33 秒生成 54 MB / 150000 考生 / 1305301 志愿；两次 MD5 一致 |
 | 15 万数据落库 | `sql/03-sample-data-large.sql` 导入耗时 30 秒；落库 500 初中 / 150 高中 / 150000 考生 / 350 招生计划 / 50000 名额分配 / 6000 资格 / 1305301 志愿；8 项外键孤儿检查均为 0；边界考生含 492 分 498 人、712 分 149 人、低于 492 分 33524 人 |
 | Excel 导入落库 | 六个模板按 高中→初中→考生→招生计划→资格→志愿 依次通过 `POST /api/data/{entity}/import` 落库，各表新增 1 行；再次导入考生模板返回 1001/1005 且不写入；单元测试 12 项覆盖五类异常、整文件拒绝、quota 子表、快照 1008 |
-| 全量后端测试 | `mvn -B test`：64 项全部通过（原 52 项 + 导入 12 项） |
+| 导出单元测试 | 新增 `ExportServiceTest`（6 项：results/stats/reasons 工作簿结构与数值、type 归一化、400/404）与 `ExportControllerTest`（2 项：参数透传），共 8 项通过 |
+| 空库重建（#65，2026-12-22） | `DROP DATABASE admission_db` 后执行 `.\start.ps1`（默认 small）：47 秒完成（含首次 `npm install` 45 秒），依次执行 `sql/01-schema.sql` → `02-init-data.sql` → `03-sample-data.sql`；`/api/health` 返回 UP，前端 `http://localhost:5173` 返回 200；重建后行数：初中 2 / 高中 4 / 考生 20 / 计划 8 / 名额分配 4 / 资格 20 / 志愿 85 |
+| 空库重建后完整投档 | `main` 上 `POST /api/runs` 尚未合入（返回不支持 POST）；用远程 `feature/run-execute-api`（`67a0859`）临时验证：调用 `POST /api/runs {"g1":712,"delta":40,"l":492}` 耗时 927 ms，返回 `runId=1, status=2, admittedCount=14, unadmittedCount=6`；落库 `admission_result=14 / admission_log=23 / run_plan_balance=10 / transfer_log=4`，`/api/runs/1` 与 `/api/runs/1/stats/summary` 查询正常；该分支合入 main 后需在 main 上重跑确认 |
+| 全量后端测试 | `mvn -B test`：81 项全部通过（含导入 12 项、导出 8 项、落选原因 7 项等） |
 | 导入 / CRUD / 统计 / 导出接口 | 本机冒烟通过（详见 W16 验收记录） |
 | 他人电脑从零复现 | **待完成**——需另一位同学在干净环境执行 `start.ps1` 并留存截图 / 录屏 |
 
