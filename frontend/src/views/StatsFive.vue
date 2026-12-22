@@ -11,12 +11,6 @@
 
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
-        <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
-          <span v-if="isMock" style="margin-left: 8px; color: #909399; font-size: 12px;">
-            测试：999=SC-10，996=SC-11，998=空态，997=错误态
-          </span>
-        </el-form-item>
         <el-form-item label="批次">
           <el-select v-model="batchFilter" clearable placeholder="全部批次" style="width: 140px;">
             <el-option label="第1批" :value="1" />
@@ -29,9 +23,6 @@
           <el-select v-model="schoolFilter" clearable filterable placeholder="全部高中" style="width: 220px;">
             <el-option v-for="s in schoolOptions" :key="s" :label="s" :value="s" />
           </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="fetchStats" :loading="loading">查询</el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -71,17 +62,22 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import request from '@/api/request'
 
 const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
-const runId = ref(isMock ? '999' : '')
+const props = defineProps({
+  runId: { type: [Number, String], default: null },
+  reloadKey: { type: Number, default: 0 }
+})
+
 const loading = ref(false)
 const errorMsg = ref('')
 const rows = ref([])
 const batchFilter = ref('')
 const schoolFilter = ref('')
+let loadSeq = 0
 
 const display = (v) => {
   if (v === null || v === undefined || v === '' || v === '无') return '无'
@@ -100,52 +96,53 @@ const filteredRows = computed(() =>
   })
 )
 
-const initRunId = async () => {
-  if (isMock || runId.value) return
-  try {
-    const res = await request.get('/runs?page=1&size=20')
-    const list = res.data?.list || []
-    if (list.length > 0 && list[0].runId != null) {
-      runId.value = String(list[0].runId)
-    }
-  } catch (e) {
-    // 忽略，用户可手动输入
-  }
-}
-
 const fetchStats = async () => {
-  if (!runId.value) {
-    errorMsg.value = '请输入运行ID'
+  const runId = props.runId
+  if (runId == null || runId === '') {
+    rows.value = []
+    errorMsg.value = ''
+    loading.value = false
     return
   }
+  const seq = ++loadSeq
   loading.value = true
   errorMsg.value = ''
   rows.value = []
   try {
-    const planRes = await request.get(`/runs/${runId.value}/plans`)
+    const planRes = await request.get(`/runs/${runId}/plans`)
     const plans = planRes.data || []
     const planIds = [...new Set(plans.map(p => p.planId).filter(v => v != null))]
     const statsList = await Promise.all(
       planIds.map(pid =>
-        request.get(`/runs/${runId.value}/stats/plans/${pid}`)
+        request.get(`/runs/${runId}/stats/plans/${pid}`)
           .then(r => r.data)
           .catch(() => null)
       )
     )
+    if (seq !== loadSeq) return
     rows.value = statsList.filter(Boolean)
   } catch (e) {
-    errorMsg.value = '加载统计五字段失败，请检查运行ID或后端接口'
+    if (seq !== loadSeq) return
+    errorMsg.value = '加载统计五字段失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
-onMounted(async () => {
-  await initRunId()
-  if (runId.value) {
-    await fetchStats()
-  }
-})
+watch(
+  () => [props.runId, props.reloadKey],
+  ([runId]) => {
+    if (runId == null || runId === '') {
+      loadSeq += 1
+      rows.value = []
+      errorMsg.value = ''
+      loading.value = false
+      return
+    }
+    fetchStats()
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>

@@ -11,9 +11,6 @@
 
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
-        <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
-        </el-form-item>
         <el-form-item label="考生号">
           <el-input
             v-model="studentId"
@@ -96,64 +93,98 @@
       </el-table>
     </el-card>
 
-    <el-empty v-else-if="!loading" description="请输入考生号查询" />
+    <el-empty v-else-if="!loading" :description="emptyDescription" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import request from '@/api/request'
 import { ElMessage } from 'element-plus'
 
 const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
-const runId = ref(isMock ? '999' : '')
+const props = defineProps({
+  runId: { type: [Number, String], default: null },
+  reloadKey: { type: Number, default: 0 }
+})
+
 const studentId = ref('')
 const loading = ref(false)
 const result = ref(null)
 const errorMsg = ref('')
+const hasSearched = ref(false)
+let searchSeq = 0
 
-const initRunId = async () => {
-  if (isMock || runId.value) return
-  try {
-    const res = await request.get('/runs?page=1&size=20')
-    const list = res.data?.list || []
-    if (list.length > 0 && list[0].runId != null) {
-      runId.value = String(list[0].runId)
-    }
-  } catch (e) {
-    // 忽略，用户可手动输入
-  }
+const emptyDescription = computed(() =>
+  props.runId == null || props.runId === ''
+    ? '暂无已完成的投档结果，请先到「投档执行」发起投档'
+    : '请输入考生号查询'
+)
+
+const clearResult = () => {
+  searchSeq += 1
+  result.value = null
+  errorMsg.value = ''
+  loading.value = false
 }
 
 const handleSearch = async () => {
-  if (!runId.value) {
-    ElMessage.warning('请输入运行ID')
-    return
-  }
-  if (!studentId.value || !/^\d+$/.test(String(studentId.value).trim())) {
+  const sid = String(studentId.value ?? '').trim()
+  if (!sid || !/^\d+$/.test(sid)) {
     ElMessage.warning('请输入数字考生号，例如 18 或 20')
     return
   }
+  if (props.runId == null || props.runId === '') {
+    ElMessage.warning('暂无已完成的投档结果，请先到「投档执行」发起投档')
+    return
+  }
 
+  hasSearched.value = true
+  const seq = ++searchSeq
   loading.value = true
   errorMsg.value = ''
   result.value = null
   try {
-    const res = await request.get(`/runs/${runId.value}/students/${Number(studentId.value)}`)
+    const res = await request.get(`/runs/${props.runId}/students/${Number(sid)}`)
+    if (seq !== searchSeq) return
     if (!res.data) {
       errorMsg.value = '未查询到该考生数据（考生不存在）'
     } else {
       result.value = res.data
     }
   } catch (e) {
-    errorMsg.value = '查询考生失败，请检查考生号或后端接口'
+    if (seq !== searchSeq) return
+    const msg = String(e?.message || '')
+    if (msg.includes('考生不存在')) {
+      errorMsg.value = '未查询到该考生数据（考生不存在）'
+    } else if (msg && msg !== '请求失败' && !/Network Error/i.test(msg)) {
+      errorMsg.value = msg
+    } else {
+      errorMsg.value = '查询考生失败，请检查考生号或后端接口'
+    }
   } finally {
-    loading.value = false
+    if (seq === searchSeq) loading.value = false
   }
 }
 
-onMounted(initRunId)
+watch(
+  () => [props.runId, props.reloadKey],
+  ([runId]) => {
+    if (runId == null || runId === '') {
+      hasSearched.value = false
+      clearResult()
+      return
+    }
+    // 已经查过考生时，刷新/换到新运行后自动按最新运行重查，避免展示旧结果
+    if (hasSearched.value && /^\d+$/.test(String(studentId.value ?? '').trim())) {
+      handleSearch()
+    } else {
+      clearResult()
+    }
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
