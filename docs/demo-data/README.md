@@ -238,6 +238,21 @@ entity 取值：`schools-high` / `schools-junior` / `students` / `plans` / `qual
 > `GET /api/demo/compare-snapshots?snapshotA=&snapshotB=`（对照），
 > 契约与口径见 `docs/contracts/api-contract.md` §7.8。
 
+> **⚠️ 演示前先清一次快照**：页面默认自动选中「最近两条快照」。如果上一轮演示留下了快照，
+> 「对照实验」页会默认选中那两条（内容相同 → 差异显示为空），看起来像"没变化"。
+> 重置按钮**不清快照**（见 `docs/rules.md` 补充口径 D），所以每次现场演示前手动清一次：
+>
+> ```powershell
+> # 方式一：脚本（先打印现有快照再确认；加 -ResetIds 可把快照编号也归 1）
+> .\scripts\clear-demo-snapshots.ps1
+>
+> # 方式二：直接跑 SQL
+> mysql -uroot -p --default-character-set=utf8mb4 < scripts/clear-demo-snapshots.sql
+> ```
+>
+> 只对演示小库 `admission_db` 生效，**不动 15 万大库 `admission_db_large`**；执行前建议先跑
+> `scripts\backup-demo-db.bat` 备份。
+
 另外两条仍然可用的路线：
 
 | 做法 | 怎么做 | 优点 | 限制 |
