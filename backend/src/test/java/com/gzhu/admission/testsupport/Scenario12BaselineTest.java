@@ -22,19 +22,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 12 个必测场景的基线对照（SC-01 … SC-12），与 E 的人工推演逐条对答案。
  *
  * <p><b>验收规格书</b>：E 的小数据集与 12 场景推演（`docs/dataset/scenes/sc-*.json`
- * 输入 + `docs/expected-results/scene-*.csv` 预期），封版 tag {@code pre-test-v1}。
+ * 输入 + `docs/expected-results/scene-*.csv` 预期），当前封版 tag {@code pre-test-v1.1}
+ * （#76 按 R-L04 补「转出」项后 E 复核重算并补打；原 {@code pre-test-v1} 保留为历史快照）。
  * 本类不改动这些数据，只读取并逐条比对——「不得用系统输出反充人工预期」的反向保障。</p>
  *
- * <p><b>数据依赖</b>：E 的 PR（#43, {@code feature/pretest-e}）尚未合并进 main 时，
- * 数据位于本地检出的 {@code ../.pretest-e/docs/dataset}；合并后自动切到
- * {@code ../docs/dataset}。也可用环境变量 {@code PRETEST_DATA_DIR} 指定。
+ * <p><b>数据依赖</b>：E 的 PR（#43, {@code feature/pretest-e}）已合并，默认直接读
+ * {@code ../docs/dataset}；也可用环境变量 {@code PRETEST_DATA_DIR} 指定其他数据目录。
  * 找不到数据时用 JUnit assumption 跳过，不误报失败。</p>
  *
- * <p><b>被测对象</b>：当前用 {@link FakeEngine}（与 E 的核算器同结构的参考实现）验证
- * 「测试基建 + 预期数据」自洽；B 的引擎就绪后，把 {@link #engine()} 换成
- * {@link EngineUnderTest} 适配器，本类即是 12 场景验收。</p>
+ * <p><b>被测对象</b>：B 的引擎已接入——{@link #engine} 返回 {@link RealEngineAdapter}，
+ * 12 场景跑的是真实引擎（见 PR #69）。</p>
  */
-@DisplayName("12 必测场景基线对照（E 推演封版 pre-test-v1）")
+@DisplayName("12 必测场景基线对照（E 推演封版 pre-test-v1.1）")
 class Scenario12BaselineTest {
 
     /**
