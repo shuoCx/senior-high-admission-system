@@ -176,7 +176,7 @@
 | 4 | **一键脚本不支持 15 万数据加载** | 🟡 G 收口中（`start.ps1` 需加 `-Profile large`） |
 | 5 | **F 的 `ApiRejectTest` 与对照报告共 4+4 处过时表述** | 🟡 已定位到具体行号，待 F 更新 |
 | 6 | **三类导出（results/stats/reasons）单测仍缺** | 🟡 归 G，#59 剩余项 |
-| 7 | **对照实验页与数据页仍走 mock** | 🟡 #81 后统计三页已接真实接口，`DataView.vue` / `ExperimentView.vue` 待切换 |
+| 7 | ~~对照实验页与数据页仍走 mock~~ | ✅ **已解决**（2026-12-22）：`DataView.vue`（含 Excel 导入 + 一键导入演示数据）与 `ExperimentView.vue`（改用运行结果快照对照 `/api/demo/compare-snapshots`）均已切真实接口，mock 标注已移除 |
 | 8 | **D 个人说明两处小问题**（占位文字未填、PR 号误写为 issue 号） | 🟡 待 D 本人补 |
 
 详见 `docs/release/v1.0-integration-log.md` §五（已知限制汇总，含已闭环项的划除标记）。

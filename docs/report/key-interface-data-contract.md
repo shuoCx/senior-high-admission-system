@@ -13,10 +13,10 @@
 | 页面（入口） | 页面职责 | 对应接口 | 后端状态 | 备注 |
 |---|---|---|---|---|
 | 首页 / 系统状态（`Home.vue`） | 前后端连通性检测 | `GET /api/health` | 已实现 | 返回 `{status, service, time}` |
-| 数据管理（`DataView.vue`，路由 `/data`） | 六类实体分页浏览、新增/修改/删除、Excel 导入 | `GET/POST/PUT/DELETE /api/data/{entity}`；`POST /api/data/{entity}/import` | 已实现 | 页面当前直接使用 `mockData`，尚未切到真实接口（D 联调） |
+| 数据管理（`DataView.vue`，路由 `/data`） | 六类实体分页浏览、新增/修改/删除、Excel 导入 | `GET/POST/PUT/DELETE /api/data/{entity}`；`POST /api/data/{entity}/import`；`POST /api/demo/suite/import` | 已实现 | **2026-12-22 已切真实接口**：页面直接用 `request` 调后端，6 类实体分页/概览/导入均走真实数据，mock 标注已移除 |
 | 投档执行（`DispatchView.vue`，路由 `/dispatch`） | 发起投档、查看进度、计划余额刷新、结转流水 | `POST /api/runs`；`GET /api/runs/{id}`；`GET /api/runs/{id}/plans`；`GET /api/runs/{id}/transfers` | **`POST /api/runs` 未实现**；其余只读接口已实现 | 页面当前由 mock 拦截器承接；`GET /api/runs/{id}` 返回 `RunDetailDTO`，页面原型的 `progressPercent/currentBatch/currentRound` 字段需 D 按真实返回适配；余额接口后端路径为 `/plans`，页面原型调用的是 `/balances`，联调时需对齐 |
 | 查询统计（`QueryView.vue`，路由 `/query`） | 统计五字段、考生查询、分数分布三个标签页 | `GET /api/runs/{runId}/stats/schools`；`GET /api/runs/{runId}/students/{studentId}`；`GET /api/runs/{runId}/stats/score-distribution` | 已实现 | 三个子页面分别对应 `StatsFive.vue`、`CandidateQuery.vue`、`ScoreDist.vue` |
-| 对照实验（`ExperimentView.vue`，路由 `/experiment`） | 两次运行结果并排 diff、差异高亮 | 契约：`GET /api/runs/{idA}/compare/{idB}` | **未实现** | 页面当前使用 `mockCompareResult`；该端点归对照/分析线（H/F）交付，联调前页面需保留说明 |
+| 对照实验（`ExperimentView.vue`，路由 `/experiment`） | 两次运行结果并排 diff、差异高亮 | 契约：`GET /api/runs/{idA}/compare/{idB}`；快照对照：`GET /api/demo/run-snapshots`、`GET /api/demo/compare-snapshots` | 已实现 | **2026-12-22 已切真实接口**：页面用运行结果快照对照（重置演示数据不删快照），可跨 A/B 两版数据比较；字段为 `runA`/`runB`/`changeNote`、`planDiff` 平铺字段 |
 | （预留）结果导出 | 录取名单、统计报表、未录取原因导出 | `GET /api/runs/{runId}/export?type=results\|stats\|reasons` | 已实现 | 目前为后端接口，D 可在界面增加导出入口或由验收脚本直接调用 |
 
 > 接口契约总表见 `docs/contracts/api-contract.md` 第 6 节。G 的接口实现遵循冻结契约，未单方面修改字段名或返回结构。
@@ -173,12 +173,12 @@
 
 | # | 事项 | 现状 | 建议 |
 |---|---|---|---|
-| 1 | mock 开关 | `request.js` 仍调用 `setupMock(request)` | D 联调完成后注释该行切换真实接口 |
-| 2 | 数据管理页 | `DataView.vue` 直接引用本地 `mockData`，尚未调用 `/api/data/{entity}` 与导入接口 | D 接入分页 CRUD 与 Excel 上传 |
+| 1 | mock 开关 | `request.js` 保留 `setupMock(request)` 代码，但 `.env.local` 已设 `VITE_USE_MOCK=false`（默认即真实接口） | 演示环境保持关闭即可；如需纯前端演示再打开 |
+| 2 | 数据管理页 | **已解决（2026-12-22）**：`DataView.vue` 改用 `request` 调 `/api/data/{entity}`、`/api/data/{entity}/import`、`/api/demo/suite/import`，mock 标注已移除 | — |
 | 3 | 投档执行页 | `POST /api/runs` 未实现；`/runs/{id}/balances` 后端无此路径（实际为 `/plans`）；`RunDetailDTO` 字段与页面原型字段不一致 | 待 `POST /api/runs` 落地后 D 按真实 `RunDetailDTO`/`PlanBalanceDTO` 对齐 |
 | 4 | 统计五字段页 | `StatsFive.vue` 调用 `/stats/schools`，该接口仅提供学校×批次的 `minScore`，不返回完整五字段 | 若页面需展示五字段，D 应改为按计划调用 `/stats/plans/{planId}` 或由 A/D 确认展示口径 |
 | 5 | 分数分布页 | 后端仅支持按 run 整体 50 分档，无 `batch` 参数 | 页面已用提示说明，不自行造批次数据 |
-| 6 | 对照实验页 | 后端尚无 `/api/runs/{idA}/compare/{idB}` | 由对照线交付后切换真实接口 |
+| 6 | 对照实验页 | **已解决（2026-12-22）**：改用运行结果快照对照 `/api/demo/run-snapshots` + `/api/demo/compare-snapshots`（可跨 A/B 两版数据） | — |
 | 7 | 导出界面 | 后端导出接口已可用，前端暂无导出按钮 | D 可补导出入口，或由验收/演示脚本直接调用 |
 
 ---

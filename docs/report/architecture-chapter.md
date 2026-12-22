@@ -174,5 +174,5 @@ D 在阶段 0 依据冻结的 REST 契约用 mock 数据并行开发前端；联
 | # | 限制 | 影响 |
 |---|---|---|
 | 1 | 未录取原因导出在 15 万下 197 秒（`admission_log` 缺复合索引） | 不阻塞 v1.0，已定位根因 |
-| 7 | 对照实验页仍走 mock（`GET /api/runs/{idA}/compare/{idB}` 后端已实现） | D 联调时切换 |
+| 7 | ~~对照实验页仍走 mock~~ **已解决（2026-12-22）**：`ExperimentView.vue` 改接真实接口 | 新增运行结果快照三表（`run_snapshot*`），对照页改用 `GET /api/demo/run-snapshots` + `GET /api/demo/compare-snapshots`，可跨数据版本（A 套 vs B 套）对照 |
 | 10 | 贡献占比仍是规划书 W14 预估值，非实际 Git 统计 | A 按实际提交重算 |

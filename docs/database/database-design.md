@@ -8,7 +8,17 @@
 
 ## 一、设计总览
 
-本设计共 13 张表，按职责分三区：静态基础数据（7 张，录入后基本不变）、运行与状态（3 张，橙色区，按 run 隔离）、日志与结转（3 张，紫色区，审计与解释依据）。对应 ER 图见 [er-diagram.puml](er-diagram.puml) / [er-diagram.png](er-diagram.png)。
+本设计共 **16 张表**，按职责分四区：静态基础数据（7 张，录入后基本不变）、运行与状态（3 张，橙色区，按 run 隔离）、日志与结转（3 张，紫色区，审计与解释依据）、**运行结果快照（3 张，2026-12-22 新增）**。对应 ER 图见 [er-diagram.puml](er-diagram.puml) / [er-diagram.png](er-diagram.png)。
+
+> **运行结果快照（run_snapshot / run_snapshot_student / run_snapshot_plan）**
+>
+> 每次投档成功后把该次运行的录取结果、参数与数据版本固化成快照，供「对照实验」页比较**两版不同数据**（A 套 vs B 套）的结果。三点与前 13 张表不同：
+>
+> 1. **不加外键**——它引用的 simulation_run / student / admission_plan 都会被「重置演示数据」删掉，加了外键快照就跟着没了；
+> 2. **用独立的 snapshot_run_id 自增编号**——重置后 run_id 归 1、run_no 会重复，只有快照编号能长期区分两次运行；
+> 3. **不随重置删除**——重置只清 13 张基础表与运行相关表，快照不在其中。
+>
+> 建表脚本：`sql/01-schema.sql` §五、`sql/15-migrate-run-snapshot.sql`；接口契约见 `docs/contracts/api-contract.md` §7.8；规则口径见 `docs/rules.md` 补充口径 D。
 
 | 设计决策 | 内容                                      | 依据                                      |
 | ---- | --------------------------------------- | --------------------------------------- |

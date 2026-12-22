@@ -77,6 +77,9 @@ mysql --default-character-set=utf8mb4 -u root -p -e "source sql/01-schema.sql"
 mysql --default-character-set=utf8mb4 -u root -p -e "source sql/02-init-data.sql"
 mysql --default-character-set=utf8mb4 -u root -p -e "source sql/03-sample-data.sql"
 
+# 若是旧库（2026-12-22 之前建的，没有运行结果快照三表），补一次幂等迁移：
+mysql --default-character-set=utf8mb4 -u root -p -e "source sql/15-migrate-run-snapshot.sql"
+
 # 后端
 mvn -f backend/pom.xml spring-boot:run
 
@@ -263,10 +266,13 @@ $env:MYSQL_PWD = "你的密码"
 # 1) 建独立大库（与演示小库 admission_db 完全隔离）
 mysql -uroot -e "CREATE DATABASE IF NOT EXISTS admission_db_large CHARACTER SET utf8mb4;"
 
-# 2) 导入表结构（13 张表）
+# 2) 导入表结构（16 张表：13 张业务表 + 运行结果快照 3 张）
 Get-Content sql/01-schema.sql -Raw -Encoding UTF8 |
   ForEach-Object { $_ -replace 'admission_db','admission_db_large' } |
   mysql -uroot
+
+# 2b) 若你的库是旧版本建的（没有快照三表），补一次幂等迁移：
+#     mysql -uroot admission_db_large < sql/15-migrate-run-snapshot.sql
 
 # 3) 导入初始数据
 Get-Content sql/02-init-data.sql -Raw -Encoding UTF8 |

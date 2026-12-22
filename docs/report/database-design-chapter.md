@@ -10,13 +10,14 @@
 | 课程内 | StateWriter 六方法实现；结转流水与幂等；投档日志逐轮落库；运行快照只读；事务边界 | `statewriter` 包 |
 | 收尾 | 数据一致性复核（不变量④：初始＋转入−转出＝已录取＋剩余） | `finish()` 内置复核 + 本节 §7 |
 
-## 2. 总体结构：13 张表，三区划分
+## 2. 总体结构：16 张表，四区划分
 
 | 区 | 表 | 说明 |
 |---|---|---|
 | 静态基础数据（7张） | junior_school、high_school、student、admission_plan、quota_allocation、admission_qualification、application | 录入后基本不变；G 负责录入/导入/生成 |
 | 运行与状态（3张） | simulation_run、run_plan_balance、admission_result | 按 run 隔离，支持滑档对照两次运行并存（决策 1） |
 | 日志与结转（3张） | admission_log、transfer_log、transfer_detail | 审计与解释依据；C 写入、G 只读 |
+| 运行结果快照（3张） | run_snapshot、run_snapshot_student、run_snapshot_plan | **2026-12-22 新增**：每次投档成功后固化该次运行的结果、参数与数据版本；**不加外键**（指向的表会被重置删除）、用独立的 `snapshot_run_id` 自增编号；**不随「重置演示数据」删除**，因此 A/B 两版数据仍可在「对照实验」页对照（契约 §7.8、规则补充口径 D） |
 
 ## 3. 关键设计决策（承接 database-design.md 决策 1–4）
 

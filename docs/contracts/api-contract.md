@@ -59,13 +59,18 @@
 - 日期时间：ISO 8601 字符串。
 - 本契约冻结后修改须全组知会（变更走 PR 引用端点名）；D 依此 mock 并行开发，F 依此写断言。
 
-### 6. 端点总表（六板块 18 端点）
+### 6. 端点总表（六板块 20 端点）
 
 | 板块 | 方法与路径 | 用途 | 主要消费方 |
 |---|---|---|---|
 | 数据管理 | GET/POST/PUT/DELETE /api/data/{entity} | 6 类实体 CRUD+分页（schools-high/schools-junior/students/plans/qualifications/choices） | D 界面 / G 实现 |
 | 数据导入 | POST /api/data/{entity}/import | Excel 导入+校验（校验失败返回错误码 1001~1005 明细） | G |
 | 数据导入 | POST /api/data/generate | 生成器：seed、规模、可复现（R-I07） | G |
+| 演示辅助 | POST /api/demo/reset | 清空演示库（仅 `admission_db`；`large` profile 下本端点不注册）→ 现场重新导入新一版数据 | D 演示 |
+| 演示辅助 | GET /api/demo/suite | 演示数据包清单：套件（A/B）、目录路径、13 个文件的固定导入顺序 | D 演示 |
+| 演示辅助 | POST /api/demo/suite/import | 一键导入：可选先重置 → 按序导入 13 个 xlsx → 可选跑一次投档 | D 演示 |
+| 演示辅助 | GET /api/demo/run-snapshots | 运行结果快照列表（重置演示数据不会删除它） | D 对照实验页 |
+| 演示辅助 | GET /api/demo/compare-snapshots?snapshotA=&snapshotB= | 两次**快照**的 diff（跨数据版本对照，结构同 §7.3） | D 对照实验页 |
 | 投档执行 | POST /api/runs | 创建并执行：{g1, delta, l}（运行前校验不过返回 1001~1005，**不创建运行记录**，R-I06） | D 演示核心 |
 | 投档执行 | GET /api/runs/{id} | 状态+进度（当前批次/轮次、已录人数、进度百分比，见 §7.0） | D 进度页 |
 | 投档执行 | GET /api/runs | 运行历史列表 | D |
@@ -79,7 +84,8 @@
 | 统计 | GET /api/runs/{id}/stats/inverted-compare | 倒挂对比：高中×批次最低分并排（二批名额分配 vs 三批统招） | H 倒挂分析 |
 | 统计 | GET /api/runs/{id}/stats/summary | 总览：计划数/录取数/完成率/未录取数 | D/E |
 | 结转 | GET /api/runs/{id}/transfers | 结转流水+明细（R-H07） | D/E |
-| 对照实验 | GET /api/runs/{idA}/compare/{idB} | 两次运行 diff：结果并排+差异列表+差异原因 | H 演示核心 |
+| 对照实验 | GET /api/runs/{idA}/compare/{idB} | 两次运行 diff：结果并排+差异列表+差异原因（**同一库内**的两次运行） | H 演示核心 |
+| 对照实验 | GET /api/demo/compare-snapshots?snapshotA=&snapshotB= | 两次**运行结果快照**的 diff：**跨数据版本**对照（A 套 vs B 套），重置演示数据后依然可对照 | H/D 演示核心 |
 | 导出 | GET /api/runs/{id}/export?type= | 结果/统计导出（**xlsx**，type=results\|stats\|reasons） | E/验收 |
 
 > **导出格式口径（2026-12-21 A 拍定）**：三类导出统一输出 **`.xlsx`**（POI 生成），**不再提供 CSV 变体**。
@@ -171,10 +177,20 @@ SC-11 全场零日志、SC-08 的 S01 在一批录取后其二/三批志愿无�
 
 | 响应 data 字段 | 示例值 |
 |---|---|
-| runA / runB | {runId, params{g1,delta,l}, dataVersion} |
-| diffStudents[{studentId, name, runA结果, runB结果, 变化说明}] | 仅列出两次结果不同的考生（滑档案例主角） |
+| runA / runB | {runId, runNo, status, params{g1,delta,l}, dataVersion}；**快照对照**时另带 `snapshotRunId` 与 `dataLabel`（数据版本标签，如「A 套」） |
+| diffStudents[{studentId, name, score, tieRank, runA, runB, changeNote}] | 仅列出两次结果不同的考生（滑档案例主角） |
 | unchangedCount | 两次结果一致的考生数 |
-| planDiff[{planId, runA{admittedCount,remaining}, runB{...}}] | 计划层面差异 |
+| planDiff[{planId, schoolName, batch, runAAdmittedCount, runARemaining, runBAdmittedCount, runBRemaining}] | 计划层面差异（**平铺字段**，不是嵌套对象） |
+
+其中单侧结果的字段为 `runA` / `runB`：`{admitted, schoolName, batch, choiceOrder, unadmittedReason}`
+（未录取时只有 `admitted=false` 与 `unadmittedReason`；`changeNote` 是变化说明文案）。
+
+> **字段名订正（2026-12-22）**：本节原先写的 `runA结果` / `runB结果` / `变化说明` 是前端 mock 的中文键，
+> **真实接口的键是 `runA` / `runB` / `changeNote`**（D 的 mock 与本契约不一致，以本节为准）。
+
+> **两套对照接口的区别**：`GET /api/runs/{idA}/compare/{idB}` 要求两次运行**同时在库里**
+> （演示库重置会删掉运行记录）；`GET /api/demo/compare-snapshots` 读的是**运行结果快照**，
+> 重置不影响，因此能对照「A 套 vs B 套」两版数据——见 §7.8。
 
 #### 7.4 计划录取名单 GET /api/runs/1/plans/101/admissions
 
@@ -188,3 +204,102 @@ SC-11 全场零日志、SC-08 的 S01 在一批录取后其二/三批志愿无�
 #### 7.5 CRUD 模板（其余实体类推）
 
 `GET /api/data/students?page=1&size=20&keyword=` → data{list[{id,name,juniorId,totalScore,tieRank}],total}；`POST /api/data/students` 请求体即实体字段 JSON，校验失败返回 `{code:1002, message:'非法分数：790 超出上限'}`（字段级错误明细放 data.errors[]）。其余五类实体同构，字段见数据库设计说明。
+
+#### 7.6 演示库重置 POST /api/demo/reset
+
+用途：现场演示前把演示小库清空，再从 Excel 导入「A 套基线 / B 套对照」数据，使每一轮演示都是**新一版数据**。
+
+请求体：无。响应 data：
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| dbName | "admission_db"（实际操作的库名，非演示库时直接报错，不执行清空） |
+| tableCount | 13（涉及 13 张表） |
+| totalDeleted | 20（删除行数合计） |
+| deleted | {"transfer_detail":0,"transfer_log":0,…,"junior_school":2}（表名 → 删除行数，按清空顺序） |
+
+口径与安全阀：
+
+- **显式动作**：由用户在「数据管理」页点「重置演示数据」并二次确认后调用，不属于静默修改，与 R-J02「输入已被运行快照引用后禁止修改」不冲突——被清掉的是旧一版演示数据，重置后重新导入即新一版数据。
+- **会一并删运行记录**：因此 `SnapshotGuard` 的「存在已完成运行则禁止写」不会挡住重置（重置本身要先删掉运行记录）。
+- **同步清空运行时内存态**：重置后 `simulation_run` 自增归 1，下一次运行会**复用同一个 `run_id`**；若不同步清空 `StateWriter` 的 run 状态内存缓存，新运行会命中上一版「已完成」的状态并被 S6 只读封版拒绝（`运行不可写（契约 S6 只读封版）：runId=1, status=2`）。因此 `DemoDataResetService` 在清库后调用 `StateWriter.resetRuntimeState()`（清 run 状态缓存 / 日志序号 / skip 缓冲）。
+- **清空顺序**：先子表后父表，满足全部外键（transfer_detail → transfer_log → admission_log → admission_result → run_plan_balance → simulation_run → application → admission_qualification → quota_allocation → admission_plan → student → high_school → junior_school），并把 11 张自增表的自增序列归 1，保证导入后 `plan_id`/`student_id` 与原始演示数据一致。
+- **两次运行不能共存于同一库**：重置会删掉运行记录并把 `run_id` 归 1，所以「A 套跑完 → 重置 → 导 B 套 → 再跑」之后库里只剩后一次运行，`GET /api/runs/{idA}/compare/{idB}` 无法比较 A/B。**解决办法**：运行成功时会自动固化一份**运行结果快照**（§7.8），快照不随重置删除，对照页改用 `GET /api/demo/compare-snapshots` 比较 A 套与 B 套的快照。
+- **只对演示小库生效**：控制器标注 `@Profile("!large")`，15 万规模库（`dev,local,large`）启动时该端点**不注册**（请求返回 404）；服务内部再校验一次库名必须为 `admission_db`。
+- **执行前先备份**：`scripts\backup-demo-db.bat`（mysqldump，产物在 `backups/`，不入库）；后端不可用时的应急手段是 `scripts\reset-demo-db.sql`。
+
+#### 7.7 一键导入演示数据 GET /api/demo/suite、POST /api/demo/suite/import
+
+用途：「数据管理」页点「一键导入演示数据」按钮，一键把 `docs/demo-data/{A|B}/` 下的 13 个 xlsx 按**固定依赖顺序**导进演示库，避免现场手点 13 次、导错顺序导致整批回滚。
+
+**GET /api/demo/suite** 响应 data：
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| available | true（后端能定位到数据包目录时为 true，否则 false 并在 message 里说明原因） |
+| dir | "D:\\IdeaProjects\\senior-high-admission-system\\docs\\demo-data"（可用配置项 `admission.demo.data-dir` 覆盖；留空时从进程工作目录逐级向上找 `docs/demo-data`） |
+| sets | ["A","B"]（实际存在的套件目录） |
+| files[{entity,fileName,label,order}] | {entity:"schools-junior",fileName:"junior-schools.xlsx",label:"初中学校",order:1} … 共 13 条 |
+
+**POST /api/demo/suite/import** 请求体：`{set:"A", reset:true, run:true, g1:712, delta:40, l:492}`
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| set / dir | "A" / "…\\docs\\demo-data\\A" |
+| reset | 同 §7.6（`reset=false` 时为 null） |
+| files[{order,entity,fileName,label,ok,successCount,errorCount,errors[],message}] | 逐个文件的导入结果；`ok=false` 时 `message` 说明原因（如「校验未通过，整批未写入（3 条错误）」） |
+| totalSuccess / totalErrors | 129 / 0（A 套 13 个文件共 129 行） |
+| completed | true（全部文件导入成功；若 `run=true`，还要求运行成功） |
+| message | "A 套 13 个文件全部导入成功（累计 129 行），并已完成运行 RUN-000001：录取 14 人 / 未录取 6 人" |
+| run | 同 §7.0（`run=false` 时为 null） |
+
+口径与边界：
+
+- **导入顺序固定不可调换**：初中学校 → 高中学校 → 考生 → 资格 → 招生计划 01~08 → 志愿。文件之间是外键式依赖（考生的 `junior_id` 要能查到初中、志愿的 `target_school_id` 要能查到高中），顺序错了后一个文件会整批被拒。
+- **校验与页面单文件导入完全一致**：走同一个 `ExcelImportService`（同一套表头校验、格式校验、业务校验、整批回滚规则），只是数据来源从上传换成服务端本地文件流（`importStream`）。
+- **每个文件独立事务**：任一文件失败即**停止后续导入**，该文件的错误明细原样回传；**失败不会自动清场**——前面已成功的文件仍留在库里，返回的 message 会明确提示「点重置演示数据重来」。
+- **缺少文件时先报错不动库**：13 个文件先整体检查一遍，缺任何一个就直接返回错误，不做重置、不写库。
+- **只对演示小库生效**：与 §7.6 同一个控制器，标注 `@Profile("!large")`，15 万规模库下不注册；重置动作内部仍校验库名必须是 `admission_db`。
+- **与「运行快照锁定」的关系**：不重置直接导会撞上 R-J02（`SnapshotGuard` 返回 1008「输入已被运行快照引用」），此时第一个文件即失败并把该提示原样带回前端——这正是「先重置再导」这条演示口径的现场证据。
+
+#### 7.8 运行结果快照与快照对照 GET /api/demo/run-snapshots、GET /api/demo/compare-snapshots
+
+用途：让「对照实验」页能对照**两版不同数据**（A 套 vs B 套）的运行结果。
+
+**背景问题**：`POST /api/demo/reset` 会删掉 `simulation_run` 及其结果表，`run_id` 归 1、
+`run_no` 也从 RUN-000001 重新开始，所以「先跑 A 套 → 重置 → 再跑 B 套」之后，
+库里只剩第二次运行，第一次运行的结果**无处可查**，无法比较。
+
+**做法**：运行成功的那一刻把结果固化成快照（`run_snapshot` / `run_snapshot_student` /
+`run_snapshot_plan` 三张表），快照**不参与重置**，于是两次运行的对照依据长期留在库里。
+
+**GET /api/demo/run-snapshots** 响应 data（新的在前）：
+
+| 响应 data 字段 | 示例值 |
+|---|---|
+| snapshotRunId | 2（快照自己的编号，独立自增；**不是** runId） |
+| runId / runNo | 1 / RUN-000001（当时的运行；重置后会重复，故只作追溯） |
+| dataVersion | 1 |
+| dataLabel | "B 套"（一键导入时选的套件名；手动运行为 null） |
+| admittedCount / unadmittedCount | 14 / 6 |
+| capturedAt | "2026-12-22T11:15:51" |
+| params{g1,delta,l} | {712, 40, 492} |
+
+**GET /api/demo/compare-snapshots?snapshotA=1&snapshotB=2** 响应 data：
+与 §7.3 的 `GET /api/runs/{idA}/compare/{idB}` **完全同构**（`runA` / `runB` /
+`diffStudents` / `unchangedCount` / `planDiff`），差别只在 `runA`/`runB` 里多了
+`snapshotRunId` 与 `dataLabel`。
+
+口径与边界：
+
+- **判定规则与 §7.3 完全一致**：录取与否 + 录取学校 + 批次 + 志愿序号全同才视为等价；两次都未录取视为等价（落选原因文案差异不算结果差异）。
+- **落选原因在快照时就固定**：低于控制线 L 的考生在梯度筛选前被滤掉、不会产生任何投档日志，服务端按「score < L」优先判定（与 `CompareService` 同一口径），其余取最后一条跳过日志的 reason。
+- **快照表故意不加外键**：外键指向的 `simulation_run` / `student` / `admission_plan` 都会被重置删除，加了外键快照就跟着没了。
+- **快照用独立自增主键**：重置后 `run_id` 归 1、`run_no` 重复，只有快照编号能长期区分两次运行。
+- **快照不随重置删除**：重置只清 13 张基础表与运行相关表（§7.6），`run_snapshot` 三张表不在其中；要做「彻底重来」可手动 `DELETE FROM run_snapshot_student; DELETE FROM run_snapshot_plan; DELETE FROM run_snapshot;`。
+- **固化失败不影响运行**：快照固化异常只记日志，运行结果照常返回（避免快照把正常投档拖成失败）。
+- **只对演示小库生效**：与 §7.6/§7.7 同一个控制器（`@Profile("!large")`），15 万规模库下不注册。
+
+**实测（A 套 vs B 套，演示小库）**：`diffStudents` 恰好 **1** 名考生（8 号，655 分，同分序号 1：
+A 套录「广州市越秀区第1中学」第 3 批，B 套录「广州市荔湾区第1中学」第 3 批），
+`unchangedCount` 19 名，`planDiff` 2 条（两校名额互换：越秀区 4/393 → 3/394，荔湾区 3/393 → 4/392）。

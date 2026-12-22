@@ -172,6 +172,54 @@ entity "TransferDetail 结转明细(二批按初中)" as td #F3E5F5 {
   # UNIQUE(transfer_id, junior_id)
 }
 
+' ===== 运行结果快照（2026-12-22 新增）=====
+' 故意不加外键：引用的 simulation_run / student / admission_plan 会被「重置演示数据」删除；
+' 用独立的 snapshot_run_id 自增编号：重置后 run_id 归 1、run_no 重复，只有快照编号能长期区分；
+' 不随重置删除：对照实验页靠它比较 A 套 / B 套两版数据的结果。
+
+entity "RunSnapshot 运行结果快照" as snap #E8F5E9 {
+  * snapshot_run_id : BIGINT <<PK>>  '独立自增，非 run_id
+  --
+  * run_id : BIGINT  '当时的运行（无外键）
+  * run_no : VARCHAR(32)
+  * data_version : INT
+  * params_json : JSON  'G1 / Δ / L
+  * admitted_count : INT
+  * unadmitted_count : INT
+  * data_label : VARCHAR(32) NULL  '如「A 套」
+  * captured_at : DATETIME
+}
+
+entity "RunSnapshotStudent 快照-考生结果" as snapstu #E8F5E9 {
+  * id : BIGINT <<PK>>
+  --
+  * snapshot_run_id : BIGINT <<FK>> -> snap
+  * student_id : BIGINT  '无外键（student 会被重置删除）
+  * student_name : VARCHAR(32)
+  * score : SMALLINT
+  * tie_rank : SMALLINT
+  * admitted : TINYINT
+  * school_name : VARCHAR(64) NULL
+  * batch : TINYINT NULL
+  * choice_order : TINYINT NULL
+  * unadmitted_reason : VARCHAR(128) NULL
+  --
+  # INDEX(snapshot_run_id, student_id)
+}
+
+entity "RunSnapshotPlan 快照-计划余额" as snapplan #E8F5E9 {
+  * id : BIGINT <<PK>>
+  --
+  * snapshot_run_id : BIGINT <<FK>> -> snap
+  * plan_id : BIGINT  '无外键（admission_plan 会被重置删除）
+  * school_name : VARCHAR(64)
+  * batch : TINYINT
+  * admitted_count : INT
+  * remaining : INT
+  --
+  # INDEX(snapshot_run_id, plan_id)
+}
+
 ' ===== 关系 =====
 js  ||--o{ stu : "考生所属"
 hs  ||--o{ plan : "开设计划"
