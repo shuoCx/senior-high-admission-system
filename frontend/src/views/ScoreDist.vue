@@ -11,12 +11,6 @@
 
     <el-card style="margin-bottom: 16px;">
       <el-form :inline="true">
-        <el-form-item label="运行ID">
-          <el-input v-model="runId" style="width: 120px;" placeholder="请输入运行ID" />
-          <span v-if="isMock" style="margin-left: 8px; color: #909399; font-size: 12px;">
-            测试用：998=空态，997=错误态
-          </span>
-        </el-form-item>
         <el-form-item label="批次">
           <el-select
             v-model="batch"
@@ -26,9 +20,6 @@
           >
             <el-option label="当前仅返回整体分布" value="all" />
           </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="fetchData" :loading="loading">查询</el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -78,13 +69,17 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import * as echarts from 'echarts'
 import request from '@/api/request'
 
 const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
-const runId = ref(isMock ? '999' : '')
+const props = defineProps({
+  runId: { type: [Number, String], default: null },
+  reloadKey: { type: Number, default: 0 }
+})
+
 const batch = ref('all')
 const loading = ref(false)
 const errorMsg = ref('')
@@ -93,6 +88,7 @@ const chartRef = ref(null)
 
 let chartInstance = null
 let resizeObserver = null
+let loadSeq = 0
 
 const initOrResizeChart = () => {
   if (!chartRef.value) return
@@ -147,38 +143,35 @@ const renderChart = async () => {
   })
 }
 
-const initRunId = async () => {
-  if (isMock || runId.value) return
-  try {
-    const res = await request.get('/runs?page=1&size=20')
-    const list = res.data?.list || []
-    if (list.length > 0 && list[0].runId != null) {
-      runId.value = String(list[0].runId)
-    }
-  } catch (e) {
-    // 忽略，用户可手动输入
-  }
-}
-
 const fetchData = async () => {
-  if (!runId.value) {
-    errorMsg.value = '请输入运行ID'
+  const runId = props.runId
+  if (runId == null || runId === '') {
+    loadSeq += 1
+    chartData.value = []
+    errorMsg.value = ''
+    loading.value = false
+    if (chartInstance) chartInstance.clear()
     return
   }
 
+  const seq = ++loadSeq
   loading.value = true
   errorMsg.value = ''
   chartData.value = []
+  if (chartInstance) chartInstance.clear()
 
   try {
-    const res = await request.get(`/runs/${runId.value}/stats/score-distribution`)
+    const res = await request.get(`/runs/${runId}/stats/score-distribution`)
+    if (seq !== loadSeq) return
     chartData.value = res.data || []
   } catch (e) {
-    errorMsg.value = '加载分数分布失败，请检查运行ID或后端接口'
+    if (seq !== loadSeq) return
+    errorMsg.value = '加载分数分布失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 
+  if (seq !== loadSeq) return
   if (chartData.value.length > 0) {
     await renderChart()
   } else if (chartInstance) {
@@ -190,8 +183,15 @@ const onResize = () => {
   if (chartInstance) chartInstance.resize()
 }
 
-onMounted(async () => {
-  await initRunId()
+watch(
+  () => [props.runId, props.reloadKey],
+  () => {
+    fetchData()
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
   window.addEventListener('resize', onResize)
 
   if (chartRef.value) {

@@ -115,6 +115,19 @@ public class StateWriterImpl implements StateWriter {
         this.sqlSessionFactory = sqlSessionFactory;
     }
 
+    /**
+     * 清空运行时内存态：run 状态缓存、run 内日志序号计数器、未刷出的 skip 日志缓冲。
+     * 演示库重置后调用，使内存态与被清空的数据库保持一致（否则复用的 runId 会命中
+     * 旧缓存里的「已完成」状态，被 S6 只读封版拒绝）。
+     */
+    @Override
+    public void resetRuntimeState() {
+        runStatusCache.clear();
+        logSeqMap.clear();
+        skipBuffer.clear();
+        log.info("运行时内存态已清空（run 状态缓存 / 日志序号 / skip 缓冲）");
+    }
+
     // ------------------------------------------------------------------
     // initBalances：运行开始，一次性初始化全部余额行（R-J01 快照）
     // ------------------------------------------------------------------

@@ -154,6 +154,11 @@ class EngineSmokeTest {
         public void finish(Long runId, RunSummary summary) {
             finishCalls++;
         }
+
+        @Override
+        public void resetRuntimeState() {
+            // 记录型 writer 无运行时缓存，无需清理
+        }
     }
 
     private static RunContext sampleContext(RecordingWriter writer) {

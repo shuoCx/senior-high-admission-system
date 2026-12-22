@@ -242,3 +242,68 @@ CREATE TABLE IF NOT EXISTS `transfer_detail` (
   CONSTRAINT `fk_detail_junior` FOREIGN KEY (`junior_id`)
     REFERENCES `junior_school` (`school_id`)
 ) ENGINE=InnoDB COMMENT='结转明细（仅二批，按初中）';
+
+-- =============================================================
+-- 四、运行结果快照（3 张，跨数据版本的对照依据）
+-- =============================================================
+--
+-- 为什么需要这三张表：
+--   「对照实验」要能比较**两次不同数据版本**的运行（A 套 vs B 套），
+--   而演示库的重置（DemoDataResetService）会删掉 simulation_run 及其结果表，
+--   于是先跑的那次运行在库里立刻消失，GET /api/runs/{idA}/compare/{idB} 无从比较。
+--   运行结束那一刻把「每名考生的去向 + 每个计划的余额」固化成快照，
+--   快照不随重置删除，就成了跨数据版本对照的唯一依据。
+--
+-- 口径要点：
+--   1. 快照有自己的自增主键 snapshot_run_id，**不与 simulation_run.run_id 复用**
+--      （重置会把 run_id 归 1，run_no 也会重复，快照必须独立编号才能长期区分）；
+--   2. 快照表**故意不加外键**指向 simulation_run / student / admission_plan：
+--      它们会被重置删除，加了外键快照就跟着一起没了；
+--   3. 快照里存的是**当时的**姓名、分数、学校名与未录取原因（不依赖当前基础表），
+--      所以重置重导之后，旧快照展示的仍然是旧一版数据。
+
+-- 5.1 运行快照（头：一次运行 = 一条快照）
+CREATE TABLE IF NOT EXISTS `run_snapshot` (
+  `snapshot_run_id`   BIGINT      NOT NULL AUTO_INCREMENT COMMENT '快照运行标识（独立自增，跨重置不复用）',
+  `run_id`            BIGINT      NOT NULL COMMENT '当时的 simulation_run.run_id（仅作追溯，重置后会复用）',
+  `run_no`            VARCHAR(32) NULL COMMENT '当时的运行编号（同样可能因重置而重复）',
+  `data_version`      INT         NOT NULL DEFAULT 1 COMMENT '输入数据版本（R-J02）',
+  `params_json`       JSON        NULL COMMENT '规则参数 G1 / Delta / L',
+  `admitted_count`    SMALLINT    NOT NULL DEFAULT 0 COMMENT '录取人数',
+  `unadmitted_count`  SMALLINT    NOT NULL DEFAULT 0 COMMENT '未录取人数',
+  `data_label`        VARCHAR(64) NULL COMMENT '数据版本标签（如 A 套 / B 套；手动运行为空）',
+  `captured_at`       DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '快照时间',
+  PRIMARY KEY (`snapshot_run_id`),
+  KEY `idx_snapshot_run` (`run_id`),
+  KEY `idx_snapshot_captured` (`captured_at`)
+) ENGINE=InnoDB COMMENT='运行结果快照（头）';
+
+-- 5.2 运行快照（考生级：每名考生一行）
+CREATE TABLE IF NOT EXISTS `run_snapshot_student` (
+  `id`                BIGINT      NOT NULL AUTO_INCREMENT,
+  `snapshot_run_id`   BIGINT      NOT NULL COMMENT '所属快照',
+  `student_id`        BIGINT      NOT NULL COMMENT '考生编号（当时）',
+  `student_name`      VARCHAR(64) NOT NULL COMMENT '考生姓名（当时）',
+  `score`             INT         NULL COMMENT '中考总分（当时）',
+  `tie_rank`          INT         NULL COMMENT '同分序号（当时）',
+  `admitted`          TINYINT     NOT NULL DEFAULT 0 COMMENT '是否被录取',
+  `school_name`       VARCHAR(64) NULL COMMENT '录取高中校名（当时）',
+  `batch`             TINYINT     NULL COMMENT '录取批次',
+  `choice_order`      TINYINT     NULL COMMENT '录取所用志愿序号',
+  `unadmitted_reason` VARCHAR(255) NULL COMMENT '未录取原因（快照时即固定，不依赖后续日志）',
+  PRIMARY KEY (`id`),
+  KEY `idx_snap_student_run` (`snapshot_run_id`, `student_id`)
+) ENGINE=InnoDB COMMENT='运行结果快照（考生级）';
+
+-- 5.3 运行快照（计划级：每个计划一行）
+CREATE TABLE IF NOT EXISTS `run_snapshot_plan` (
+  `id`              BIGINT   NOT NULL AUTO_INCREMENT,
+  `snapshot_run_id` BIGINT   NOT NULL COMMENT '所属快照',
+  `plan_id`         BIGINT   NOT NULL COMMENT '计划编号（当时）',
+  `school_name`     VARCHAR(64) NULL COMMENT '高中校名（当时）',
+  `batch`           TINYINT  NULL COMMENT '批次',
+  `admitted_count`  SMALLINT NOT NULL DEFAULT 0 COMMENT '已录取数',
+  `remaining`       SMALLINT NOT NULL DEFAULT 0 COMMENT '剩余名额',
+  PRIMARY KEY (`id`),
+  KEY `idx_snap_plan_run` (`snapshot_run_id`, `plan_id`)
+) ENGINE=InnoDB COMMENT='运行结果快照（计划级）';

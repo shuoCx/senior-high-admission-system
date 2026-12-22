@@ -48,11 +48,11 @@
 | # | 事项 | 联调后结论 |
 |---|---|---|
 | 1 | mock 开关 | 已由 `VITE_USE_MOCK !== 'false'` 控制；真实联调设 `VITE_USE_MOCK=false` |
-| 2 | 数据管理页 | 仍为本地 mock 演示数据并标注 mock；尚未接真实 CRUD/导入 |
+| 2 | 数据管理页 | **已接真实接口（2026-12-22）**：6 类实体列表/分页/概览走 `GET /api/data/{entity}`，导入走 `POST /api/data/{entity}/import` 与 `POST /api/demo/suite/import`，已移除 mock 标注 |
 | 3 | 投档执行页 | 已按真实 `POST /api/runs`、`RunDetailDTO`、`/plans`、`/transfers` 对齐；进度字段由后端真实返回 |
 | 4 | 统计五字段页 | 已改为 `/plans` + 逐个 `/stats/plans/{planId}`，不再调用 `/stats/schools` |
 | 5 | 分数分布页 | 只展示整体 50 分档，未造批次数据 |
-| 6 | 对照实验页 | 仍为 mock 演示数据并标注 mock；等 compare 接口就绪后切真实 |
+| 6 | 对照实验页 | **已接真实接口（2026-12-22）**：改接 `GET /api/demo/run-snapshots` + `GET /api/demo/compare-snapshots`（运行结果快照对照，可跨 A/B 两版数据），已移除 mock 标注 |
 | 7 | 导出界面 | 后端导出接口可用，前端暂未加按钮 |
 
 ## 7. 截图状态说明

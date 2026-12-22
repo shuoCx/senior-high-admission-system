@@ -35,4 +35,12 @@ public class RunCreateRequest {
 
     /** 输入数据版本快照（R-J02）；不传按 1 存档 */
     private Integer dataVersion;
+
+    /**
+     * 数据版本标签（可选，如「A 套」「B 套」）。
+     *
+     * <p>仅用于运行结果快照的标识：演示库重置后 run_id 归 1、run_no 也会重复，
+     * 靠标签才能一眼分清两次运行分别用的是哪一版数据（对照实验页用）。</p>
+     */
+    private String dataLabel;
 }

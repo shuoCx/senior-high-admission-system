@@ -423,4 +423,24 @@ public interface StatsMapper {
             + "           GROUP BY b.plan_id) agg ON agg.plan_id = p.plan_id "
             + "ORDER BY p.plan_id")
     List<ComparePlanRowDTO> selectComparePlans(@Param("runId") Long runId);
+
+    /**
+     * 某次运行下全部考生的录取去向 + 最后一条跳过原因（运行结果快照固化用）。
+     *
+     * <p>与 {@link #selectCompareStudents(Long)} 的区别：把「最后一条跳过原因」
+     * 一并取回。快照要在运行结束那一刻把落选原因固定下来，
+     * 因为重置演示数据会连 admission_log 一起清空。</p>
+     */
+    @Select("SELECT s.student_id, s.name, s.total_score AS score, s.tie_rank, "
+            + "CASE WHEN r.student_id IS NULL THEN 0 ELSE 1 END AS admitted, "
+            + "h.name AS school_name, r.batch, r.choice_order, "
+            + "(SELECT l.reason FROM admission_log l "
+            + "  WHERE l.run_id = #{runId} AND l.student_id = s.student_id AND l.action = 2 "
+            + "  ORDER BY l.seq DESC LIMIT 1) AS unadmitted_reason "
+            + "FROM student s "
+            + "LEFT JOIN admission_result r ON r.run_id = #{runId} AND r.student_id = s.student_id "
+            + "LEFT JOIN admission_plan p ON p.plan_id = r.plan_id "
+            + "LEFT JOIN high_school h ON h.school_id = p.high_school_id "
+            + "ORDER BY s.student_id")
+    List<SnapshotStudentRowDTO> selectSnapshotStudents(@Param("runId") Long runId);
 }

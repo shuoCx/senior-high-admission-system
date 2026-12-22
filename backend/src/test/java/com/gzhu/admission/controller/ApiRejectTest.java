@@ -22,6 +22,7 @@ import com.gzhu.admission.mapper.StudentMapper;
 import com.gzhu.admission.service.ChoiceService;
 import com.gzhu.admission.service.RunExecutionService;
 import com.gzhu.admission.service.RunQueryService;
+import com.gzhu.admission.service.RunSnapshotService;
 import com.gzhu.admission.service.SnapshotGuard;
 import com.gzhu.admission.service.StudentService;
 import com.gzhu.admission.statewriter.StateWriter;
@@ -388,7 +389,9 @@ class ApiRejectTest {
                 mock(QuotaAllocationMapper.class),
                 runMapper,
                 mock(StateWriter.class),
-                new ObjectMapper());
+                new ObjectMapper(),
+                // 快照服务：这些用例走的是「参数非法/校验拒绝」，运行不会成功，快照不会被触发
+                mock(RunSnapshotService.class));
     }
 
     private static Student student(long id, int score, int tieRank) {

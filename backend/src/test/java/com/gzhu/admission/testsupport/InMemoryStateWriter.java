@@ -309,6 +309,21 @@ public final class InMemoryStateWriter implements StateWriter {
         this.phase = Phase.FINISHED;
     }
 
+    /**
+     * 清空运行时内存态（演示库重置的等价语义）：余额、录取、日志、结转流水全部复位。
+     */
+    @Override
+    public void resetRuntimeState() {
+        balances.clear();
+        admits.clear();
+        logs.clear();
+        transfers.clear();
+        transferredKeys.clear();
+        this.phase = Phase.NEW;
+        this.logSeq = 0L;
+        this.summary = null;
+    }
+
     // ------------------------------------------------------------------
     // 只读访问器（供 SystemInvariants 与测试断言使用）
     // ------------------------------------------------------------------

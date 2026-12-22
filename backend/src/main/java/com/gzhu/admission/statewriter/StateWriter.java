@@ -92,4 +92,16 @@ public interface StateWriter {
      * @param summary 运行摘要（引擎内存态汇总，用于 R-L05 交叉校验）
      */
     void finish(Long runId, RunSummary summary);
+
+    /**
+     * 清空运行时内存态（演示库重置用）。
+     *
+     * <p>run 状态走内存缓存（runId → status）。演示库重置会删除运行记录并把
+     * {@code simulation_run} 自增归 1，下一次运行会复用同一个 runId；若内存态不同步，
+     * 新运行会命中上一版「已完成」的缓存状态而被 S6 只读封版拒绝
+     * （"运行不可写（契约 S6 只读封版）：runId=…, status=2"）。</p>
+     *
+     * <p>因此重置数据库后必须调用本方法，把内存态与数据库对齐。</p>
+     */
+    void resetRuntimeState();
 }
