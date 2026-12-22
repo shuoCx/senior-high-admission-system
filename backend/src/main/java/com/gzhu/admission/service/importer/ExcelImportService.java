@@ -134,20 +134,41 @@ public class ExcelImportService {
      */
     @Transactional(rollbackFor = Exception.class)
     public ImportResultDTO importFile(String entity, MultipartFile file) {
-        List<String> expectedHeaders = HEADERS.get(entity);
-        if (expectedHeaders == null) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "未知实体类型：" + entity);
-        }
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
         }
         String filename = file.getOriginalFilename();
+        try (InputStream in = file.getInputStream()) {
+            return doImport(entity, filename, in);
+        } catch (IOException e) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
+        }
+    }
+
+    /**
+     * 从本地文件流导入（供「一键导入演示数据」使用）。
+     * 校验逻辑与上传完全一致，只是数据来源不同。
+     *
+     * @param entity   实体键：schools-high / schools-junior / students / plans / qualifications / choices
+     * @param filename 文件名（用于扩展名校验）
+     * @param in       文件流（由调用方负责关闭）
+ */
+    @Transactional(rollbackFor = Exception.class)
+    public ImportResultDTO importStream(String entity, String filename, InputStream in) {
+        return doImport(entity, filename, in);
+    }
+
+    private ImportResultDTO doImport(String entity, String filename, InputStream in) {
+        List<String> expectedHeaders = HEADERS.get(entity);
+        if (expectedHeaders == null) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "未知实体类型：" + entity);
+        }
         if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
             throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
         }
         snapshotGuard.assertEditable();
 
-        try (InputStream in = file.getInputStream(); Workbook workbook = WorkbookFactory.create(in)) {
+        try (Workbook workbook = WorkbookFactory.create(in)) {
             if (workbook.getNumberOfSheets() == 0) {
                 throw new BizException(ErrorCode.BAD_REQUEST, "文件为空或格式错误");
             }

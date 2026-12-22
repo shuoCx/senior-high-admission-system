@@ -81,6 +81,7 @@ public class RunExecutionService {
     private final SimulationRunMapper simulationRunMapper;
     private final StateWriter stateWriter;
     private final ObjectMapper objectMapper;
+    private final RunSnapshotService runSnapshotService;
 
     /**
      * 创建并执行一次完整投档。
@@ -107,6 +108,14 @@ public class RunExecutionService {
 
         try {
             RunResult result = engine.execute(ctx);
+            // 固化运行结果快照：快照不随「重置演示数据」删除，是跨数据版本对照的唯一依据
+            try {
+                runSnapshotService.capture(run, toParams(request), request.getDataLabel());
+            } catch (Exception e) {
+                // 快照固化失败不影响本次运行结果，只记日志
+                log.warn("运行快照固化失败（不影响本次运行结果）：runId={} {}",
+                        run.getRunId(), e.getMessage());
+            }
             return toDto(run, request, result);
         } catch (EngineException e) {
             markFailed(run.getRunId());
@@ -267,6 +276,15 @@ public class RunExecutionService {
         } catch (JsonProcessingException e) {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "规则参数存档失败：" + e.getMessage());
         }
+    }
+
+    /** 规则参数 DTO（供快照判定「低于最低控制线」使用）。 */
+    private RunParamsDTO toParams(RunCreateRequest request) {
+        RunParamsDTO params = new RunParamsDTO();
+        params.setG1(request.getG1());
+        params.setDelta(request.getDelta());
+        params.setL(request.getL());
+        return params;
     }
 
     // ------------------------------------------------------------------
