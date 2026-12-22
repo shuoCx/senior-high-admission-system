@@ -70,7 +70,29 @@ npm run dev
 
 1. 执行 `sql/01-schema.sql` → `sql/02-init-data.sql` → `sql/03-sample-data.sql`；
 2. 在本机新建 `backend/src/main/resources/application-local.yml` 填写 MySQL 口令（该文件已被 `.gitignore` 忽略）；
-3. 或直接在仓库根目录执行一键脚本 `.\start.ps1`（详见 `docs/deploy.md`）。
+3. 或直接在仓库根目录执行一键脚本 `.\start.ps1`（默认加载小数据集；`.\start.ps1 -Profile large` 加载 15 万规模数据，Linux/Git Bash 用 `./start.sh --profile large`；详见 `docs/deploy.md`）。
+
+### 数据生成器与规模选择
+
+模拟数据由 `backend/src/main/java/com/gzhu/admission/generator/DataGenerator.java` 生成，配置文件在 `backend/src/main/resources/generator/`（`generator-small.yml` 小数据、`generator-large.yml` 15 万规模）。
+
+在仓库根目录执行（先 `mvn -f backend/pom.xml compile` 或直接按下面命令自动编译）：
+
+```powershell
+# 生成小数据集 -> sql/03-sample-data.sql
+mvn -f backend/pom.xml -q compile exec:java `
+  "-Dexec.mainClass=com.gzhu.admission.generator.DataGenerator" `
+  "-Dexec.args=--profile small"
+
+# 生成 15 万规模数据集 -> sql/03-sample-data-large.sql（约 54 MB，本机约 33 秒）
+mvn -f backend/pom.xml -q compile exec:java `
+  "-Dexec.mainClass=com.gzhu.admission.generator.DataGenerator" `
+  "-Dexec.args=--profile large"
+```
+
+- 参数覆盖：`--seed 20261119` 指定随机种子，`--out sql/03-sample-data-large.sql` 指定输出文件；同一 seed 重复生成输出逐字节一致（可用 `certutil -hashfile <文件> MD5` 验证）。
+- 小数据脚本 `sql/03-sample-data.sql` 随仓库提供；15 万数据脚本 `sql/03-sample-data-large.sql` 体积较大，已在 `.gitignore` 中排除，需要时按上面命令重新生成。
+- 生成后一键加载：`.\start.ps1`（small）/ `.\start.ps1 -Profile large`（large）；Linux/macOS/Git Bash 使用 `./start.sh --profile small|large`。完整参数与实测记录见 `docs/deploy.md` 第五、九节。
 
 ## 团队分工
 
