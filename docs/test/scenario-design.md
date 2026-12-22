@@ -158,11 +158,12 @@
 
 - [x] 断言基建完成：`SystemInvariants`（五条不变量）、`TestRun`（L3/L4 便捷断言）、`EngineUnderTest`（引擎适配点）
 - [x] 基建自测通过：`InMemoryStateWriterTest` 9 项、`SystemInvariantsTest` 10 项，全部绿
-- [x] **E 的小数据集与 12 场景推演已入库（tag `pre-test-v1`）**：
+- [x] **E 的小数据集与 12 场景推演已入库（最终版 tag `pre-test-v1.1`；原 `pre-test-v1` 保留为历史快照）**：
   - 输入：`docs/dataset/scenes/sc-01.json ~ sc-12.json`（E 的 PR #43）
-  - 预期：`docs/expected-results/scene-01.csv ~ scene-12.csv`
+  - 预期：`docs/expected-results/scene-01.csv ~ scene-12.csv`（#76 按 R-L04 补「转出」项后 E 复核重算并补打 v1.1，依据规则与结转流水，非引擎输出反填；见 `docs/walkthrough/W17-预期数据修订记录.md`）
   - F 侧：`Scenario12BaselineTest` 已启用，**SC-01~SC-12 逐场景对答案全部通过**（含逐轮日志、余额、结转条数）
-- [ ] 等 B 的引擎提供 `EngineUnderTest` 适配器 → 把 `Scenario12BaselineTest` 的被测对象从 `FakeEngine` 换成 B 的引擎，即完成 12 场景验收
-- [ ] 等 G 的查询统计接口就绪 → SC-10 / SC-11 走接口层断言（当前已覆盖引擎层口径）
+- [x] B 的引擎已提供 `RealEngineAdapter`（PR #69）→ `Scenario12BaselineTest` 已切到**真实引擎**，12/12 场景与 E 预期一致、0 不一致
+- [x] G 的查询统计接口已就绪；SC-10 / SC-11 的接口层口径由 A 的 `docs/qa/口径复核记录.md` 与 D 的界面验收覆盖（本清单覆盖引擎层口径）
+- [x] 自动对照流水线 `scripts/run-compare.*` 已合入（#51），`-Engine auto` 识别真实引擎、12 场景 0 不一致（#40 关闭）
 
 > 状态随时更新；每次课程日收尾把勾选结果写进对照报告。

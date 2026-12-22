@@ -71,7 +71,7 @@ final class EPretestLoader {
      * <p>优先取环境变量 {@code PRETEST_DATA_DIR}；否则依次尝试（测试工作目录为 {@code backend/}）：</p>
      * <ol>
      *   <li>{@code ../docs/dataset}——E 的 PR 合并进 main 后的正式位置；</li>
-     *   <li>{@code ../../.pretest-e/docs/dataset}——本地检出的 E 分支（{@code pre-test-v1} tag）；</li>
+     *   <li>{@code ../../.pretest-e/docs/dataset}——本地检出的 E 数据快照（如 {@code pre-test-v1.1} tag）；</li>
      *   <li>{@code ../.pretest-e/docs/dataset}——在仓库根目录跑测试时的位置。</li>
      * </ol>
      *

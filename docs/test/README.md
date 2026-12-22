@@ -25,7 +25,7 @@ backend/src/test/java/com/gzhu/admission/testsupport/
 ├── ScenarioCompareCli.java       流水线 CLI：读场景 → 跑引擎 → 逐考生 diff 报告（W15 #40）
 └── SceneComparatorTest.java      流水线自测（7 项）
 docs/test/scenario-design.md      12 个必测场景 → 断言清单（与 E 对齐用）
-docs/dataset/ + docs/expected-results/   E 的输入与预期（来自 E 的 PR #43，tag pre-test-v1）
+docs/dataset/ + docs/expected-results/   E 的输入与预期（当前最终版 tag pre-test-v1.1；原 pre-test-v1 保留为历史快照）
 docs/test/slip-cases/              H 的滑档案例数据与预期
 ```
 
@@ -43,25 +43,27 @@ mvn -B test -Dtest="InMemoryStateWriterTest,SystemInvariantsTest"
 mvn -B test
 ```
 
-当前预期结果（49 项，全绿）：
+当前 F 侧自有测试结果（均为绿；全仓 `mvn -B test` 另含 A/B/C/G 的测试类，共 109 项本机可跑 + 1 项真库集成）：
 
 ```
 Tests run:  9, Failures: 0  InMemoryStateWriterTest          # 替身契约自测
 Tests run: 10, Failures: 0  SystemInvariantsTest             # 不变量正向 + 反向抓错
-Tests run: 14, Failures: 0  Scenario12BaselineTest           # 12 场景 × E 的预期
+Tests run: 14, Failures: 0  Scenario12BaselineTest           # 12 场景 × E 的预期（真实引擎）
 Tests run:  9, Failures: 0  SlipCaseCrossValidationTest      # H 的数据集
 Tests run:  7, Failures: 0  SceneComparatorTest              # W15 自动对照流水线
+Tests run: 16, Failures: 0  ApiRejectTest                    # #55 异常输入拒绝（W16/W17）
+Tests run:  2, Failures: 0  SlipRerunExperimentTest          # H 的滑档重跑驱动
 ```
 
 ### 2.1 E 的 12 场景数据从哪来
 
-`Scenario12BaselineTest` 优先读 `../docs/dataset`（E 的 #43 已合并，现在可直接读）。
-如需用 `pre-test-v1` 封版快照复现，本地这样准备：
+`Scenario12BaselineTest` 直接读仓库内 `../docs/dataset`（E 的 #43 已合并）。
+数据版本关系：**`pre-test-v1.1`（`ed1f2fe`）为当前最终版**（#76 按 R-L04 补「转出」项后 E 复核重算并补打，依据规则而非引擎输出）；
+原 `pre-test-v1`（`879e535`）保留为最初人工推演的历史快照、不移动。如需用某一版快照复现，例如：
 
 ```bash
 # 在仓库根目录执行
-git fetch origin feature/pretest-e
-git worktree add --detach ../.pretest-e pre-test-v1   # 或 origin/feature/pretest-e
+git worktree add --detach ../.pretest-e pre-test-v1   # 历史版；最终版用 pre-test-v1.1
 ```
 
 测试会自动回退到 `../../.pretest-e/docs/dataset`；也可以用环境变量显式指定：
@@ -82,7 +84,7 @@ $env:PRETEST_DATA_DIR = "D:\...\senior-high-admission-system\.pretest-e\docs\dat
 | ① | 每人最多录一次 | R-L01/R-L06 | 录取记录 | `assertNoDuplicateAdmission()` |
 | ② | 不超有效名额 | R-L02/R-L07 | 余额行 | `assertNoOverQuota()` |
 | ③ | 录取记录对应有效志愿且满足资格与分数 | R-L03 | 录取记录 + 场景上下文 | `assertAdmissionsValid()` |
-| ④ | 名额守恒（初始+转入−已录=剩余） | R-L04 | 余额行 + 结转流水 | `assertQuotaConservation()` |
+| ④ | 名额守恒（初始+转入−转出=已录+剩余）；转入/转出分别=流水合计 | R-L04 | 余额行 + 结转流水 | `assertQuotaConservation()` |
 | ⑤ | 汇总与明细一致 | R-L05 | RunSummary + 明细 | `assertSummaryConsistent()` |
 
 一次跑完用 `invariants.assertAll()`；失败消息会**按规则编号逐条列出全部违规**，不是只报第一条。
@@ -123,7 +125,7 @@ public final class RealEngineAdapter implements EngineUnderTest {
 `com.gzhu.admission.testsupport.RealEngineAdapter`（无参构造、实现 `EngineUnderTest`）
 自动发现它；没有这个类就进入降级模式，不会假装有引擎结果。
 
-对照口径：E 的推演已封版（`pre-test-v1`），12 场景的预期结果就是验收规格书；
+对照口径：E 的推演已封版为 **`pre-test-v1.1`**（原 `pre-test-v1` 保留，v1.1 是 R-L04 转出项修正后的最终版），12 场景的预期结果就是验收规格书；
 若 B 的引擎与预期不一致，按规划书「以 E 的封版推演为准」，差异写入对照报告并回给 B，而不是改预期。
 
 ## 五、与 C 的落库结果对接（跨过「内存替身」这一层）
@@ -134,7 +136,7 @@ C 只需提供一个导出/快照（SQL 即可，不必写 Java），F 用一个
 
 | 断言需要的数据 | 对应表 | 关键列 |
 |---|---|---|
-| 余额行 | `run_plan_balance` | plan_id, junior_id, initial_quota, transferred_in, admitted_count, remaining |
+| 余额行 | `run_plan_balance` | plan_id, junior_id, initial_quota, transferred_in, transferred_out, admitted_count, remaining |
 | 录取记录 | `admission_result` | student_id, plan_id, batch, choice_order, admit_seq |
 | 投档日志 | `admission_log` | seq, student_id, plan_id, batch, grad_level, choice_round, action, reason, balance_after |
 | 结转流水 | `transfer_log` / `transfer_detail` | from_plan_id, to_plan_id, amount, junior_id |
@@ -151,7 +153,7 @@ F 侧不猜字段，以 `docs/database/database-design.md` 为准。
 - 执行：`Scenario12BaselineTest` 逐场景比对「逐轮日志（批次/梯度/志愿轮次/计划/动作/当时余额/原因）
   + 计划余额 + 结转条数与金额」，并先校验五条系统不变量。
 
-当前 12 个场景全部与 E 的预期一致（`FakeEngine` 为被测对象；B 的引擎接入后换成适配器重跑）。
+当前 12 个场景全部与 E 的预期一致（`Scenario12BaselineTest#engine` 已切到 B 的 `RealEngineAdapter`；#76 v1.1 口径下复跑仍全绿）。
 
 ## 七、自动对照流水线（W15 #40）
 
