@@ -200,7 +200,61 @@
 > 故明细行必须带上名额行编号，才能精确执行「来源行转出 + 余额归零」。
 > 为 null 时落库侧回退用父计划号定位（余额行直接落在父计划上的场景）。
 
-## 五、规则到约束的映射
+## 五、运行结果快照（3 张表，2026-12-22 新增）
+
+快照三表不参与投档计算，只在每次运行成功后固化一份结果，供「对照实验」页跨数据版本对照（A 套 vs B 套）。字段与注释取自 `sql/01-schema.sql` §五。
+
+### 5.1 RunSnapshot 运行结果快照（头：一次运行 = 一条快照）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| snapshot_run_id | BIGINT PK AUTO_INCREMENT | 快照运行标识（独立自增，跨重置不复用） |
+| run_id | BIGINT NOT NULL | 当时的 simulation_run.run_id（仅作追溯，重置后会复用） |
+| run_no | VARCHAR(32) NULL | 当时的运行编号（同样可能因重置而重复） |
+| data_version | INT NOT NULL DEFAULT 1 | 输入数据版本（R-J02） |
+| params_json | JSON NULL | 规则参数 G1 / Delta / L |
+| admitted_count | SMALLINT NOT NULL DEFAULT 0 | 录取人数 |
+| unadmitted_count | SMALLINT NOT NULL DEFAULT 0 | 未录取人数 |
+| data_label | VARCHAR(64) NULL | 数据版本标签（如 A 套 / B 套；手动运行为空） |
+| captured_at | DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP | 快照时间 |
+
+> 索引：INDEX(run_id)、INDEX(captured_at)。
+
+### 5.2 RunSnapshotStudent 快照-考生结果（每名考生一行）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | BIGINT PK AUTO_INCREMENT | |
+| snapshot_run_id | BIGINT NOT NULL | 所属快照 |
+| student_id | BIGINT NOT NULL | 考生编号（当时） |
+| student_name | VARCHAR(64) NOT NULL | 考生姓名（当时） |
+| score | INT NULL | 中考总分（当时） |
+| tie_rank | INT NULL | 同分序号（当时） |
+| admitted | TINYINT NOT NULL DEFAULT 0 | 是否被录取 |
+| school_name | VARCHAR(64) NULL | 录取高中校名（当时） |
+| batch | TINYINT NULL | 录取批次 |
+| choice_order | TINYINT NULL | 录取所用志愿序号 |
+| unadmitted_reason | VARCHAR(255) NULL | 未录取原因（快照时即固定，不依赖后续日志） |
+
+> 索引：INDEX(snapshot_run_id, student_id)。存的是**当时的**姓名、分数、学校名与未录取原因，不依赖当前基础表，所以重置重导之后旧快照展示的仍是旧一版数据。
+
+### 5.3 RunSnapshotPlan 快照-计划余额（每个计划一行）
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | BIGINT PK AUTO_INCREMENT | |
+| snapshot_run_id | BIGINT NOT NULL | 所属快照 |
+| plan_id | BIGINT NOT NULL | 计划编号（当时） |
+| school_name | VARCHAR(64) NULL | 高中校名（当时） |
+| batch | TINYINT NULL | 批次 |
+| admitted_count | SMALLINT NOT NULL DEFAULT 0 | 已录取数 |
+| remaining | SMALLINT NOT NULL DEFAULT 0 | 剩余名额 |
+
+> 索引：INDEX(snapshot_run_id, plan_id)。
+
+三表**故意不加外键**（指向的 simulation_run / student / admission_plan 会被「重置演示数据」删掉）；快照**不随重置删除**（不在重置的 13 张表之列），要彻底重来需手动 `DELETE FROM run_snapshot_student; DELETE FROM run_snapshot_plan; DELETE FROM run_snapshot;`。
+
+## 六、规则到约束的映射
 
 | 任务书规则                 | 数据库约束                                                   | 防住的事故         |
 | --------------------- | ------------------------------------------------------- | ------------- |
@@ -217,7 +271,7 @@
 
 五条系统不变量中的三条（R-L01/L02/L04）由数据库层直接兜底，自动化断言只需覆盖其余两条与跨表一致性。
 
-## 六、工程注意事项（C 落库必读）
+## 七、工程注意事项（C 落库必读）
 
 1. MySQL 唯一索引对 NULL 不生效：RunPlanBalance 的 UNIQUE(run_id, plan_id, junior_id) 中 junior_id 为 NULL 的行（一/三/四批）不受约束。解决：建生成列 uk_junior TINYINT AS (IFNULL(1,0)) 或 VARCHAR AS COALESCE(junior_id,'')，唯一索引建在 (run_id, plan_id, uk_junior)。
 2. CHECK 约束需 MySQL 8.0.16+ 才强制执行；低于该版本时守恒校验由应用层事务+断言兜底。

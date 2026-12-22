@@ -97,7 +97,7 @@
 >
 > **实测（`docs/performance/15w-benchmark.md` §五）**：三类均输出有效 xlsx（zip 条目 9 / 13 / 9），HTTP 200 无超时。
 >
-> **遗留**：三类导出的**单元测试**仍未补（#59 产物第 1 项），归 G 收口。
+> **单元测试（2026-12-22 补齐）**：`ExportServiceTest`（6 项：三类导出各 1 项、type 大小写与空白归一化、不支持类型拒绝、缺 run 拒绝）与 `ExportControllerTest`（2 项：type/runId 透传、type 缺省透传）已入库，#59 产物第 1 项已关闭。
 
 ### 7. 核心端点 JSON 示例
 
